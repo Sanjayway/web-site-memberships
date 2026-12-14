@@ -11,13 +11,16 @@ get_template_part( 'template-parts/hero' );
 // when the hero toggle is switched to Consumers. Without the toggle it is never hidden.
 echo '<div class="wa-companies-only" data-wa-companies-only>';
 get_template_part( 'template-parts/proof' );
-get_template_part( 'template-parts/marquee' );
+// With the toggle on, the partner logos sit inside the hero (reskin).
+if ( ! wa_hero_toggle_on() ) {
+	get_template_part( 'template-parts/marquee' );
+}
 get_template_part( 'template-parts/industries' );
 get_template_part( 'template-parts/membership' );
 get_template_part( 'template-parts/delivery' );
 get_template_part( 'template-parts/consumer' );
 get_template_part( 'template-parts/voices' );
-get_template_part( 'template-parts/press' );
+// The press strip (template-parts/press.php) is not on the live site, so the reskin leaves it out too.
 get_template_part( 'template-parts/contact' );
 echo '</div>';
 

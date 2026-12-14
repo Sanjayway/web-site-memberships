@@ -217,15 +217,74 @@ function wa_home_anchors() {
 }
 
 /**
- * A link to a home page section, made to work on every page: anywhere but home, "#talk"
- * would do nothing, so it becomes "/#talk" (WB-1801). Any other link is returned as is.
+ * A link to a home page section, made to work on every page: on home it is "#talk", so the
+ * page scrolls instead of reloading; anywhere else "/#talk" (WB-1801). Also catches the same
+ * link saved as a full address ("http://old-host/#talk", as menu seeding stored them), so a
+ * site moved to another address never sends readers to the old one. Any other link to this
+ * site is made root-relative ("/about"), so it works at whatever address the page was opened
+ * from (localhost, a Wi-Fi IP on another device, the live domain). Other sites' links are untouched.
  */
 function wa_home_link( $url ) {
-	$url = trim( (string) $url );
-	if ( is_front_page() || ! preg_match( '/^#([A-Za-z0-9_-]+)$/', $url, $m ) || ! in_array( $m[1], wa_home_anchors(), true ) ) {
+	$url    = trim( (string) $url );
+	$anchor = wa_home_anchor( $url );
+	if ( null === $anchor ) {
+		$parts = wp_parse_url( $url );
+		if ( $parts && ! empty( $parts['host'] ) && wa_is_own_url( $parts ) ) {
+			return ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' ) . ( isset( $parts['fragment'] ) ? '#' . $parts['fragment'] : '' );
+		}
 		return $url;
 	}
-	return home_url( '/' . $url );
+	return ( is_front_page() ? '' : (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ) . '#' . $anchor;
+}
+
+/** The home section a link points at ("talk"), or null when it is not such a link. */
+function wa_home_anchor( $url ) {
+	if ( preg_match( '/^#([A-Za-z0-9_-]+)$/', $url, $m ) ) {
+		$anchor = $m[1];
+	} else {
+		$parts = wp_parse_url( $url );
+		if ( ! $parts || empty( $parts['fragment'] ) || ! empty( $parts['query'] ) ) {
+			return null;
+		}
+		$home = wp_parse_url( home_url( '/' ) );
+		if ( trim( $parts['path'] ?? '', '/' ) !== trim( $home['path'] ?? '', '/' ) ) {
+			return null;
+		}
+		if ( ! empty( $parts['host'] ) && ! wa_is_own_url( $parts ) ) {
+			return null;
+		}
+		$anchor = $parts['fragment'];
+	}
+	return in_array( $anchor, wa_home_anchors(), true ) ? $anchor : null;
+}
+
+/**
+ * Whether a parsed http(s) link points at this site: its own host, or a local/private address
+ * (only ever a leftover from a dev or Docker setup) on the same port.
+ */
+function wa_is_own_url( $parts ) {
+	$scheme = strtolower( $parts['scheme'] ?? 'http' );
+	if ( 'http' !== $scheme && 'https' !== $scheme ) {
+		return false;
+	}
+	$home = wp_parse_url( home_url( '/' ) );
+	$port = function ( $p ) {
+		return (int) ( $p['port'] ?? ( 'https' === strtolower( $p['scheme'] ?? 'http' ) ? 443 : 80 ) );
+	};
+	if ( $port( $parts ) !== $port( $home ) ) {
+		return false;
+	}
+	$host = strtolower( $parts['host'] );
+	return strtolower( $home['host'] ?? '' ) === $host || wa_is_local_host( $host );
+}
+
+/** localhost, *.local / *.test / *.localhost, or a private or reserved IP address. */
+function wa_is_local_host( $host ) {
+	if ( 'localhost' === $host || preg_match( '/\.(local|test|localhost)$/', $host ) ) {
+		return true;
+	}
+	return false !== filter_var( $host, FILTER_VALIDATE_IP )
+		&& false === filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
 }
 
 /**
@@ -389,6 +448,11 @@ function wa_signup_default( $key ) {
 	$defaults = array(
 		'wa_footer_signup_title' => __( 'Get Way Advantage updates', 'wayadvantage' ),
 		'wa_footer_signup_text'  => __( 'News and product updates from Way Advantage, by email. Unsubscribe at any time.', 'wayadvantage' ),
+		'wa_footer_tagline'            => __( "Let’s get you\nset up for success.", 'wayadvantage' ),
+		'wa_footer_signup_label'       => __( 'Email', 'wayadvantage' ),
+		'wa_footer_signup_placeholder' => '',
+		'wa_footer_signup_button'      => __( 'Submit', 'wayadvantage' ),
+		'wa_footer_signup_success'     => __( 'Thanks - you’re subscribed.', 'wayadvantage' ),
 	);
 	return $defaults[ $key ] ?? '';
 }
@@ -399,4 +463,35 @@ function wa_signup_default( $key ) {
  */
 function wa_signup_enabled() {
 	return '' !== wa_hubspot_setting( 'portal_id' ) && '' !== wa_hubspot_setting( 'signup_form_id' );
+}
+
+/**
+ * Whether the footer sign-up is the theme's own field (posted through WordPress) rather than
+ * HubSpot's embed. It follows the Lead form type, so one setting decides both forms.
+ */
+function wa_signup_native() {
+	return wa_signup_enabled() && 'theme' === wa_form_mode();
+}
+
+/** Default options for the contact form's State select. */
+function wa_us_states() {
+	return array( 'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming' );
+}
+
+/**
+ * A stat value ("Up to 55%", "30 days") as escaped HTML with its words in a smaller span, so
+ * the number leads. Values without a digit ("Millions") stay as plain text, full size.
+ */
+function wa_stat_html( $value ) {
+	$value = (string) $value;
+	if ( ! preg_match( '/\d/', $value ) ) {
+		return esc_html( $value );
+	}
+	// Word runs not glued to a digit, so a unit like the M in "11M+" stays full size.
+	$parts = preg_split( '/((?<![\d\p{L}])\p{L}+(?:\s+\p{L}+)*)/u', $value, -1, PREG_SPLIT_DELIM_CAPTURE );
+	$html  = '';
+	foreach ( $parts as $i => $part ) {
+		$html .= $i % 2 ? '<span class="wa-stat-word">' . esc_html( $part ) . '</span>' : esc_html( $part );
+	}
+	return $html;
 }

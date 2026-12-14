@@ -84,6 +84,10 @@ add_action( 'customize_register', function ( $wp_customize ) {
 		'panel' => $panel,
 		'description' => __( 'Column headings here; the links themselves are menus (Appearance > Menus).', 'wayadvantage' ),
 	) );
+	$add( 'wa_footer_tagline', __( 'Footer tagline', 'wayadvantage' ), 'wa_footer', 'textarea', array(
+		'default'     => wa_signup_default( 'wa_footer_tagline' ),
+		'description' => __( 'The large line above the email sign-up. Each line here is a line on the page.', 'wayadvantage' ),
+	) );
 	$add( 'wa_footer_blurb', __( 'Footer blurb', 'wayadvantage' ), 'wa_footer', 'textarea' );
 	$add( 'wa_footer_col1_title', __( 'Column 1 heading', 'wayadvantage' ), 'wa_footer' );
 	$add( 'wa_footer_col2_title', __( 'Column 2 heading', 'wayadvantage' ), 'wa_footer' );
@@ -97,6 +101,11 @@ add_action( 'customize_register', function ( $wp_customize ) {
 	) );
 	$add( 'wa_footer_signup_title', __( 'Email sign-up heading', 'wayadvantage' ), 'wa_footer', 'text', array( 'default' => wa_signup_default( 'wa_footer_signup_title' ) ) );
 	$add( 'wa_footer_signup_text', __( 'Email sign-up text', 'wayadvantage' ), 'wa_footer', 'textarea', array( 'default' => wa_signup_default( 'wa_footer_signup_text' ) ) );
+	// The next four are for the theme's own sign-up field (Lead form type: Theme form).
+	$add( 'wa_footer_signup_label', __( 'Email sign-up field label', 'wayadvantage' ), 'wa_footer', 'text', array( 'default' => wa_signup_default( 'wa_footer_signup_label' ) ) );
+	$add( 'wa_footer_signup_placeholder', __( 'Email sign-up placeholder', 'wayadvantage' ), 'wa_footer', 'text', array( 'default' => wa_signup_default( 'wa_footer_signup_placeholder' ) ) );
+	$add( 'wa_footer_signup_button', __( 'Email sign-up button label', 'wayadvantage' ), 'wa_footer', 'text', array( 'default' => wa_signup_default( 'wa_footer_signup_button' ) ) );
+	$add( 'wa_footer_signup_success', __( 'Email sign-up thank-you message', 'wayadvantage' ), 'wa_footer', 'text', array( 'default' => wa_signup_default( 'wa_footer_signup_success' ) ) );
 
 	// --- Contact details ---------------------------------------------------
 	$wp_customize->add_section( 'wa_contact', array(
@@ -124,6 +133,9 @@ add_action( 'customize_register', function ( $wp_customize ) {
 			'shortcode' => __( 'Shortcode - a form from a plugin', 'wayadvantage' ),
 		),
 		'description' => __( 'The theme form keeps a copy of every lead in WordPress; the HubSpot embed does not, so a HubSpot outage loses those leads.', 'wayadvantage' ),
+	) );
+	$add( 'wa_hubspot_state_field', __( 'HubSpot property for State (theme form)', 'wayadvantage' ), 'wa_forms', 'text', array(
+		'description' => __( 'Internal name of the HubSpot property the State answer goes to, e.g. state. Leave blank to keep State under Leads only - HubSpot rejects a submission with a field its form does not have.', 'wayadvantage' ),
 	) );
 	$add( 'wa_hubspot_portal_id', __( 'HubSpot portal ID', 'wayadvantage' ), 'wa_forms', 'text', array(
 		'default'     => '244193529',

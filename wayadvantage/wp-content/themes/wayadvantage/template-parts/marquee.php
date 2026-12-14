@@ -7,6 +7,7 @@ if ( ! $partners ) {
 $label = wa_field( 'wa_marquee_label', get_the_ID() );
 ?>
 <section class="wa-marquee" aria-label="<?php echo esc_attr( $label ? $label : __( 'Partners', 'wayadvantage' ) ); ?>">
+	<div class="wa-marquee__inner">
 	<?php if ( $label ) : ?>
 		<div class="wa-marquee__label"><?php echo esc_html( $label ); ?></div>
 	<?php endif; ?>
@@ -28,5 +29,6 @@ $label = wa_field( 'wa_marquee_label', get_the_ID() );
 				<?php endforeach; ?>
 			</ul>
 		<?php endfor; ?>
+	</div>
 	</div>
 </section>

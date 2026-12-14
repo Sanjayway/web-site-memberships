@@ -1,5 +1,11 @@
 <?php
-/** Membership catalog. Protection always leads; savings follow. */
+/**
+ * Membership catalog (reskin): dark section, centred heading, two tabs - Peace of Mind first,
+ * Everyday Savings second - each opening a four-column grid of benefits with round icons.
+ * Content: Membership eyebrow/heading/intro and the two group titles and icons on the Home
+ * page; the benefits are Benefit items (group, icon, description). The group descriptions
+ * are kept but not shown in this design.
+ */
 $home     = get_the_ID();
 $benefits = wa_items( 'wa_benefit' );
 if ( ! $benefits ) {
@@ -9,13 +15,11 @@ if ( ! $benefits ) {
 $groups = array(
 	'protection' => array(
 		'title' => wa_field( 'wa_group_protection_title', $home ),
-		'body'  => wa_field( 'wa_group_protection_body', $home ),
 		'icon'  => wa_field( 'wa_group_protection_icon', $home ),
 		'items' => array(),
 	),
-	'savings' => array(
+	'savings'    => array(
 		'title' => wa_field( 'wa_group_savings_title', $home ),
-		'body'  => wa_field( 'wa_group_savings_body', $home ),
 		'icon'  => wa_field( 'wa_group_savings_icon', $home ),
 		'items' => array(),
 	),
@@ -27,54 +31,75 @@ foreach ( $benefits as $benefit ) {
 	}
 	$groups[ $group ]['items'][] = $benefit;
 }
+$groups = array_filter(
+	$groups,
+	static function ( $group ) {
+		return (bool) $group['items'];
+	}
+);
+$first  = key( $groups );
 ?>
-<section class="wa-section wa-section--mint" id="catalog">
-	<div class="wa-container">
-		<header class="wa-section__head wa-section__head--split">
+<section class="wmf" id="catalog">
+	<div class="wmf-inner">
+		<header class="wmf-head">
 			<?php
 			$eyebrow = wa_field( 'wa_catalog_eyebrow', $home );
 			if ( $eyebrow ) {
-				printf( '<span class="wa-eyebrow">%s</span>', esc_html( $eyebrow ) );
+				printf( '<span class="wmf-eyebrow">%s</span>', esc_html( $eyebrow ) );
 			}
 			$heading = wa_field( 'wa_catalog_heading', $home );
 			if ( $heading ) {
-				printf( '<h2 class="wa-section__title">%s</h2>', esc_html( $heading ) );
+				printf( '<h2 class="wmf-title">%s</h2>', nl2br( esc_html( $heading ) ) );
 			}
 			$body = wa_field( 'wa_catalog_body', $home );
 			if ( $body ) {
-				printf( '<p class="wa-section__body">%s</p>', esc_html( $body ) );
+				printf( '<p class="wmf-body">%s</p>', esc_html( $body ) );
 			}
 			?>
 		</header>
 
-		<?php // Design: protection (dark card) and savings (light card) side by side. ?>
-		<div class="wa-groups">
+		<div class="wmf-tabs" data-wa-mtabs>
+			<?php if ( count( $groups ) > 1 ) : ?>
+				<div class="wmf-tablist" role="tablist">
+					<?php foreach ( $groups as $key => $group ) : ?>
+						<button
+							class="wmf-tab<?php echo $key === $first ? ' is-active' : ''; ?>"
+							role="tab"
+							type="button"
+							id="wmf-tab-<?php echo esc_attr( $key ); ?>"
+							aria-controls="wmf-panel-<?php echo esc_attr( $key ); ?>"
+							aria-selected="<?php echo $key === $first ? 'true' : 'false'; ?>"
+							tabindex="<?php echo $key === $first ? '0' : '-1'; ?>"
+						>
+							<?php echo wa_icon( $group['icon'], 22 ); // phpcs:ignore WordPress.Security.EscapeOutput -- wa_icon escapes. ?>
+							<span><?php echo esc_html( $group['title'] ); ?></span>
+						</button>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
 			<?php foreach ( $groups as $key => $group ) : ?>
-				<?php if ( ! $group['items'] ) { continue; } ?>
-				<div class="wa-group wa-group--<?php echo esc_attr( $key ); ?>">
-					<div class="wa-group__head">
-						<?php if ( $group['icon'] || $group['title'] ) : ?>
-							<div class="wa-group__heading">
-								<?php if ( $group['icon'] ) : ?>
-									<span class="wa-group__icon"><?php echo wa_icon( $group['icon'], 20 ); ?></span>
-								<?php endif; ?>
-								<?php if ( $group['title'] ) : ?>
-									<h3 class="wa-group__title"><?php echo esc_html( $group['title'] ); ?></h3>
-								<?php endif; ?>
-							</div>
-						<?php endif; ?>
-						<?php if ( $group['body'] ) : ?>
-							<p class="wa-group__body"><?php echo esc_html( $group['body'] ); ?></p>
-						<?php endif; ?>
-					</div>
-					<ul class="wa-benefits">
-						<?php foreach ( $group['items'] as $benefit ) : ?>
-							<li class="wa-benefit">
-								<span class="wa-benefit__icon"><?php echo wa_icon( wa_field( 'wa_icon', $benefit->ID ), 19 ); ?></span>
-								<span class="wa-benefit__text">
-									<strong><?php echo esc_html( $benefit->post_title ); ?></strong>
-									<span><?php echo esc_html( wa_field( 'wa_desc', $benefit->ID ) ); ?></span>
-								</span>
+				<div
+					class="wmf-panel"
+					id="wmf-panel-<?php echo esc_attr( $key ); ?>"
+					<?php if ( count( $groups ) > 1 ) : ?>
+						role="tabpanel" aria-labelledby="wmf-tab-<?php echo esc_attr( $key ); ?>"
+					<?php else : ?>
+						aria-label="<?php echo esc_attr( $group['title'] ); ?>"
+					<?php endif; ?>
+					<?php echo $key === $first ? '' : 'hidden'; ?>
+				>
+					<ul class="wmf-grid">
+						<?php foreach ( $group['items'] as $n => $benefit ) : ?>
+							<li style="--i:<?php echo (int) min( $n, 11 ); ?>">
+								<span class="wmf-icon"><?php echo wa_icon( wa_field( 'wa_icon', $benefit->ID ), 24 ); // phpcs:ignore WordPress.Security.EscapeOutput -- wa_icon escapes. ?></span>
+								<h3 class="wmf-name"><?php echo esc_html( $benefit->post_title ); ?></h3>
+								<?php
+								$desc = wa_field( 'wa_desc', $benefit->ID );
+								if ( $desc ) {
+									printf( '<p class="wmf-desc">%s</p>', esc_html( $desc ) );
+								}
+								?>
 							</li>
 						<?php endforeach; ?>
 					</ul>

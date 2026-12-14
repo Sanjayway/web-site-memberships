@@ -12,23 +12,24 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<?php wp_head(); ?>
 </head>
-<body <?php body_class(); ?>>
+<body <?php body_class( $wa_bar ? 'wa-has-bar' : '' ); ?>>
 <?php wp_body_open(); ?>
 
 <a class="wa-skip" href="#wa-main"><?php esc_html_e( 'Skip to content', 'wayadvantage' ); ?></a>
 <?php
-// On the home page with the Companies / Consumers toggle on, the primary menu is rendered
-// in the hero bar under the toggle instead (template-parts/hero.php), so the header keeps
-// only the logo, language switch and CTAs. The burger and its panel render on every page
-// (WB-1207), so phones get the same menu on the home page too; CSS hides the hero bar's
-// copy of the menu at the widths where the burger shows.
-$wa_header_nav = has_nav_menu( 'primary' ) && ! wa_hero_toggle_on();
+// Reskin: the primary menu stays in the header on every page, the home page included; the
+// hero bar under it carries only the Companies / Consumers toggle. The burger and its panel
+// render on every page (WB-1207).
+$wa_header_nav = has_nav_menu( 'primary' );
 $wa_mobile_nav = has_nav_menu( 'primary' );
+// Home page with the Companies / Consumers bar: the bar stays fixed under the header and
+// carries the member sign-in link, so the header leaves it out (template-parts/hero.php).
+$wa_bar = wa_hero_toggle_on();
 ?>
 
 <header class="wa-header">
 	<div class="wa-header__inner">
-		<a class="wa-lockup" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo wa_lockup(); ?></a>
+		<a class="wa-lockup" href="<?php echo esc_url( wa_home_link( home_url( '/' ) ) ); ?>"><?php echo wa_lockup(); ?></a>
 
 		<?php if ( $wa_header_nav ) : ?>
 			<nav class="wa-nav" aria-label="<?php esc_attr_e( 'Primary', 'wayadvantage' ); ?>">
@@ -49,14 +50,16 @@ $wa_mobile_nav = has_nav_menu( 'primary' );
 			wa_language_switcher();
 
 			$signin = wa_opt( 'wa_header_signin_label' );
-			if ( $signin ) {
+			if ( $signin && ! $wa_bar ) {
+				// An outlined button with a sign-in icon, set apart from the solid demo button.
 				printf(
-					'<a class="wa-header__signin" href="%s">%s</a>',
+					'<a class="wa-header__signin" href="%s">%s<span>%s</span></a>',
 					esc_url( wa_home_link( wa_opt( 'wa_header_signin_url', '#' ) ) ),
+					wa_icon( 'log-in', 16 ), // phpcs:ignore WordPress.Security.EscapeOutput -- wa_icon escapes.
 					esc_html( $signin )
 				);
 			}
-			echo wa_cta( wa_opt( 'wa_header_cta_label' ), wa_opt( 'wa_header_cta_url' ), 'wa-btn wa-btn--aqua wa-btn--sm' );
+			echo wa_cta( wa_opt( 'wa_header_cta_label' ), wa_opt( 'wa_header_cta_url' ), 'wa-btn wa-btn--ink wa-btn--sm' );
 			?>
 			<?php if ( $wa_mobile_nav ) : ?>
 			<button class="wa-burger" type="button" aria-expanded="false" aria-controls="wa-mobile-nav" aria-label="<?php esc_attr_e( 'Menu', 'wayadvantage' ); ?>" data-wa-burger>
@@ -80,12 +83,16 @@ $wa_mobile_nav = has_nav_menu( 'primary' );
 			) );
 			$signin = wa_opt( 'wa_header_signin_label' );
 			if ( $signin ) {
+				// An outlined button with a sign-in icon, set apart from the page links above it.
 				printf(
-					'<a class="wa-mobile-nav__signin" href="%s">%s</a>',
+					'<a class="wa-mobile-nav__signin" href="%s">%s<span>%s</span></a>',
 					esc_url( wa_home_link( wa_opt( 'wa_header_signin_url', '#' ) ) ),
+					wa_icon( 'log-in', 18 ), // phpcs:ignore WordPress.Security.EscapeOutput -- wa_icon escapes.
 					esc_html( $signin )
 				);
 			}
+			// Phones: the header CTA moves in here (the bar only has room for the logo and burger).
+			echo wa_cta( wa_opt( 'wa_header_cta_label' ), wa_opt( 'wa_header_cta_url' ), 'wa-mobile-nav__cta' );
 			?>
 		</div>
 	<?php endif; ?>

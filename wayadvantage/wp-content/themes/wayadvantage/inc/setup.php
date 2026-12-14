@@ -45,6 +45,15 @@ add_filter( 'nav_menu_link_attributes', function ( $atts ) {
 	return $atts;
 } );
 
+/**
+ * Scroll animations: flag the page in <head>, before first paint, so sections start hidden
+ * instead of flashing in and then disappearing. Only when motion is welcome and the browser
+ * can watch the scroll; theme.css shows everything anyway if theme.js never runs.
+ */
+add_action( 'wp_head', function () {
+	wp_print_inline_script_tag( "if(window.IntersectionObserver&&window.matchMedia&&matchMedia('(prefers-reduced-motion: no-preference)').matches){document.documentElement.classList.add('wa-anim')}" );
+}, 1 );
+
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style(
 		'wayadvantage-fonts',
@@ -90,7 +99,7 @@ add_action( 'wp_enqueue_scripts', function () {
 	 * markup footer-signup.php renders. formId lets theme.js tell its submissions apart
 	 * from leads.
 	 */
-	if ( wa_signup_enabled() ) {
+	if ( wa_signup_enabled() && ! wa_signup_native() ) {
 		$config['signup'] = array(
 			'script'      => wa_hubspot_embed_script(),
 			'formId'      => wa_hubspot_setting( 'signup_form_id' ),
@@ -140,7 +149,17 @@ function wa_handle_lead() {
 	$portal = wa_hubspot_setting( 'portal_id' );
 	$form   = wa_hubspot_setting( 'form_id' );
 
-	$name    = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+	// The reskinned form sends first_name + last_name; an older cached page may still send name.
+	$first   = sanitize_text_field( wp_unslash( $_POST['first_name'] ?? '' ) );
+	$last    = sanitize_text_field( wp_unslash( $_POST['last_name'] ?? '' ) );
+	$name    = trim( $first . ' ' . $last );
+	if ( '' === $name ) {
+		$name  = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+		$parts = preg_split( '/\s+/', $name );
+		$first = $parts[0];
+		$last  = count( $parts ) > 1 ? implode( ' ', array_slice( $parts, 1 ) ) : '';
+	}
+	$state   = sanitize_text_field( wp_unslash( $_POST['state'] ?? '' ) );
 	$company = sanitize_text_field( wp_unslash( $_POST['company'] ?? '' ) );
 	$email   = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) );
 	$phone   = sanitize_text_field( wp_unslash( $_POST['phone'] ?? '' ) );
@@ -162,6 +181,7 @@ function wa_handle_lead() {
 			'wa_lead_company' => $company,
 			'wa_lead_biz'     => $biz,
 			'wa_lead_notes'   => $notes,
+			'wa_lead_state'   => $state,
 		),
 	) );
 
@@ -171,7 +191,6 @@ function wa_handle_lead() {
 		wp_send_json_success( array( 'stored' => (bool) $lead_id, 'forwarded' => false ) );
 	}
 
-	$parts = preg_split( '/\s+/', $name );
 	/**
 	 * Every name below has to exist on the target HubSpot form: the v3 endpoint rejects the
 	 * whole submission with 400 INVALID_FORM_FIELDS if one does not, so an unused field here
@@ -179,14 +198,19 @@ function wa_handle_lead() {
 	 * Use the wa_hubspot_fields filter to match a form with a different field set.
 	 */
 	$fields = array(
-		array( 'objectTypeId' => '0-1', 'name' => 'firstname', 'value' => $parts[0] ),
-		array( 'objectTypeId' => '0-1', 'name' => 'lastname',  'value' => count( $parts ) > 1 ? implode( ' ', array_slice( $parts, 1 ) ) : $parts[0] ),
+		array( 'objectTypeId' => '0-1', 'name' => 'firstname', 'value' => $first ),
+		array( 'objectTypeId' => '0-1', 'name' => 'lastname',  'value' => '' !== $last ? $last : $first ),
 		array( 'objectTypeId' => '0-1', 'name' => 'email',     'value' => $email ),
 		array( 'objectTypeId' => '0-1', 'name' => 'company',   'value' => $company ),
 		array( 'objectTypeId' => '0-1', 'name' => 'jobtitle',  'value' => $biz ),
 		array( 'objectTypeId' => '0-1', 'name' => 'phone',     'value' => $phone ),
 		array( 'objectTypeId' => '0-1', 'name' => 'message',   'value' => $notes ),
 	);
+	// State goes to HubSpot only once its property is named: an unknown field fails the whole submission.
+	$state_field = trim( (string) get_theme_mod( 'wa_hubspot_state_field', '' ) );
+	if ( '' !== $state_field ) {
+		$fields[] = array( 'objectTypeId' => '0-1', 'name' => $state_field, 'value' => $state );
+	}
 	$extra = wa_rows_option( 'wa_hubspot_extra_fields' );
 	foreach ( $extra as $row ) {
 		if ( ! empty( $row['name'] ) ) {
@@ -196,7 +220,7 @@ function wa_handle_lead() {
 	$fields = array_values( array_filter( $fields, function ( $f ) {
 		return '' !== trim( (string) $f['value'] );
 	} ) );
-	$fields = apply_filters( 'wa_hubspot_fields', $fields, compact( 'name', 'company', 'email', 'phone', 'biz', 'notes' ) );
+	$fields = apply_filters( 'wa_hubspot_fields', $fields, compact( 'name', 'company', 'email', 'phone', 'biz', 'notes', 'state' ) );
 
 	// na1 is served from api.hsforms.com, every other region from api-<region>.
 	$url = sprintf(
@@ -240,6 +264,54 @@ function wa_handle_lead() {
 
 	wa_record_crm_result( $lead_id, $code, '' );
 	wp_send_json_success( array( 'stored' => true, 'forwarded' => true ) );
+}
+
+/**
+ * Footer email sign-up, theme form (WB-1430 reskin). Same route as leads: the browser posts
+ * here and WordPress posts to HubSpot, so nothing about the form is exposed to the browser.
+ * No copy is kept in WordPress - if HubSpot refuses, the visitor is told to try again.
+ */
+add_action( 'wp_ajax_nopriv_wa_signup', 'wa_handle_signup' );
+add_action( 'wp_ajax_wa_signup', 'wa_handle_signup' );
+function wa_handle_signup() {
+	check_ajax_referer( 'wa_lead', 'nonce' );
+
+	if ( ! wa_signup_enabled() ) {
+		wp_send_json_error( array( 'message' => __( 'Sign-up is not available right now.', 'wayadvantage' ) ), 404 );
+	}
+	$email = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) );
+	if ( ! is_email( $email ) ) {
+		wp_send_json_error( array( 'message' => __( 'Add a valid email address.', 'wayadvantage' ) ), 422 );
+	}
+
+	$response = wp_remote_post(
+		sprintf(
+			'https://%s/submissions/v3/integration/submit/%s/%s',
+			wa_hubspot_host( 'api', 'hsforms.com' ),
+			rawurlencode( wa_hubspot_setting( 'portal_id' ) ),
+			rawurlencode( wa_hubspot_setting( 'signup_form_id' ) )
+		),
+		array(
+			'timeout' => 15,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode( array(
+				'fields'  => array( array( 'objectTypeId' => '0-1', 'name' => 'email', 'value' => $email ) ),
+				'context' => array(
+					'pageUri'  => wp_get_referer() ? wp_get_referer() : home_url( '/' ),
+					'pageName' => get_bloginfo( 'name' ),
+				),
+			) ),
+		)
+	);
+
+	$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+	if ( $code < 200 || $code >= 300 ) {
+		$reason = is_wp_error( $response ) ? $response->get_error_message() : wa_hubspot_error_reason( wp_remote_retrieve_body( $response ) );
+		// Logged without the address, as for leads.
+		error_log( '[wayadvantage] HubSpot sign-up ' . $code . ': ' . preg_replace( '/[^\s@]+@[^\s@]+/', '[email]', $reason ) );
+		wp_send_json_error( array( 'message' => __( 'We could not sign you up just now. Please try again.', 'wayadvantage' ) ), 502 );
+	}
+	wp_send_json_success();
 }
 
 /**

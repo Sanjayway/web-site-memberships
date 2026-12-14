@@ -1,202 +1,90 @@
 <?php
 /**
- * The consumer side - intro, service tiles and a co-branded app mock-up.
+ * The consumer side (reskin, consumer Figma): a collage of photo tiles across the top, the
+ * heading and intro centred over its lower edge, and a row of services under them.
  *
- * Every string in the mock-up is a Home page field ("The consumer side - app mock-up").
- * With the plan name empty the mock-up is skipped and the optional "Consumer app image"
- * is shown instead, so the section never renders a half-empty phone.
+ * Photos are "Consumer photo 1-13" on the Home page, in collage order (left cluster outer
+ * columns first, then towards the middle, then the right cluster). Empty ones are skipped.
+ * The collage is decoration, so its images carry no alt text and screen readers skip it.
+ * The services are "Consumer services" (name, description and a Lucide icon), as cards.
+ * The co-branded app mock-up fields are kept but not shown by this design.
  */
 $home     = get_the_ID();
 $heading  = wa_field( 'wa_drivers_heading', $home );
-$image    = wa_field_image( 'wa_drivers_image', $home );
-$plan     = wa_field( 'wa_mock_plan_title', $home );
-$tiles    = wa_rows( 'wa_consumer_tiles', $home );
-$callouts = wa_rows( 'wa_consumer_callouts', $home );
-if ( ! $heading && ! $image && ! $plan && ! $tiles && ! $callouts ) {
+$services = wa_rows( 'wa_consumer_tiles', $home );
+
+// Tile slots from the 1400 x 436 Figma group: x, y, blurred (the outer columns), crop focus.
+$slots = array(
+	array( 0, 66, true, '56% 62%' ),
+	array( 0, 258, true, '90% 50%' ),
+	array( 157, 0, true, '100% 40%' ),
+	array( 157, 192, true, '58% 47%' ),
+	array( 314, 78, false, '86% 0%' ),
+	array( 471, 0, false, '68% 54%' ),
+	array( 628, 51, false, '40% 69%' ),
+	array( 785, 0, false, '50% 50%' ),
+	array( 942, 78, false, '50% 50%' ),
+	array( 1099, 0, true, '49% 89%' ),
+	array( 1100, 192, true, '18% 73%' ),
+	array( 1256, 66, true, '24% 50%' ),
+	array( 1257, 258, true, '80% 33%' ),
+);
+$tiles = array();
+foreach ( $slots as $n => $slot ) {
+	$id  = (int) wa_field( 'wa_consumer_photo_' . ( $n + 1 ), $home, 0 );
+	$src = $id ? wp_get_attachment_image_url( $id, 'full' ) : '';
+	if ( $src ) {
+		$tiles[] = array( $src, $slot );
+	}
+}
+
+if ( ! $heading && ! $services && ! $tiles ) {
 	return;
 }
 ?>
-<section class="wa-section wa-section--soft" id="consumer">
-	<div class="wa-container wa-consumer">
-		<div class="wa-consumer__copy">
+<section class="wcs" id="consumer">
+	<?php if ( $tiles ) : ?>
+		<div class="wcs-collage" aria-hidden="true">
+			<?php foreach ( $tiles as $tile ) : ?>
+				<?php list( $src, $slot ) = $tile; ?>
+				<span class="wcs-tile<?php echo $slot[2] ? ' is-far' : ''; ?>" style="--x:<?php echo (int) $slot[0]; ?>;--y:<?php echo (int) $slot[1]; ?>">
+					<img src="<?php echo esc_url( $src ); ?>" alt="" loading="lazy" decoding="async" style="object-position:<?php echo esc_attr( $slot[3] ); ?>">
+				</span>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
+
+	<div class="wcs-inner<?php echo $tiles ? ' has-collage' : ''; ?>">
+		<div class="wcs-head">
 			<?php
 			$eyebrow = wa_field( 'wa_drivers_eyebrow', $home );
 			if ( $eyebrow ) {
-				printf( '<span class="wa-eyebrow">%s</span>', esc_html( $eyebrow ) );
+				printf( '<span class="wcs-eyebrow">%s</span>', esc_html( $eyebrow ) );
 			}
 			if ( $heading ) {
-				printf( '<h2 class="wa-section__title">%s</h2>', esc_html( $heading ) );
+				printf( '<h2 class="wcs-title">%s</h2>', esc_html( $heading ) );
 			}
 			$body = wa_field( 'wa_drivers_body', $home );
 			if ( $body ) {
-				printf( '<p class="wa-section__body">%s</p>', esc_html( $body ) );
+				printf( '<p class="wcs-body">%s</p>', esc_html( $body ) );
 			}
 			?>
-			<?php if ( $tiles ) : ?>
-				<ul class="wa-ctiles">
-					<?php foreach ( $tiles as $tile ) : ?>
-						<li class="wa-ctile">
-							<?php echo wa_icon( $tile['icon'] ?? '', 20 ); ?>
-							<span>
-								<strong><?php echo esc_html( $tile['name'] ?? '' ); ?></strong>
-								<span><?php echo esc_html( $tile['desc'] ?? '' ); ?></span>
-							</span>
-						</li>
-					<?php endforeach; ?>
-				</ul>
-			<?php endif; ?>
 		</div>
 
-		<div class="wa-consumer__media">
-			<?php
-			if ( $plan ) :
-				$logo_id  = (int) get_theme_mod( 'custom_logo' );
-				$logo     = $logo_id ? wp_get_attachment_image_url( $logo_id, 'full' ) : '';
-				$stats    = wa_rows( 'wa_mock_stats', $home );
-				$meta     = wa_rows( 'wa_mock_plan_meta', $home );
-				$offers   = wa_rows( 'wa_mock_offers', $home );
-				$services = wa_rows( 'wa_mock_services', $home );
-				$nav      = wa_rows( 'wa_mock_nav', $home );
-				$brand    = wa_field( 'wa_mock_brand', $home );
-				?>
-				<div class="wa-phone-wrap">
-					<div class="wa-phone" role="img" aria-label="<?php esc_attr_e( 'Co-branded Way Advantage app preview', 'wayadvantage' ); ?>">
-						<div class="wa-phone__status">
-							<span><?php echo esc_html( wa_field( 'wa_mock_time', $home ) ); ?></span>
-							<span class="wa-phone__signal"><?php echo wa_icon( 'signal', 14 ) . wa_icon( 'wifi', 14 ) . wa_icon( 'battery-full', 14 ); ?></span>
-						</div>
-						<div class="wa-phone__brand">
-							<?php if ( $logo ) : ?>
-								<?php // Inside role="img", so screen readers use the phone's label; the alt is for completeness (WB-1806). ?>
-								<img src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
-							<?php endif; ?>
-							<?php if ( $brand ) : ?>
-								<span class="wa-phone__divider"></span>
-								<span class="wa-phone__partner"><?php echo esc_html( $brand ); ?></span>
-							<?php endif; ?>
-							<?php echo wa_icon( 'bell', 18 ); ?>
-						</div>
-						<div class="wa-phone__body">
-							<?php if ( $stats ) : ?>
-								<div class="wa-phone__stats">
-									<?php foreach ( $stats as $stat ) : ?>
-										<div>
-											<span><?php echo esc_html( $stat['label'] ?? '' ); ?></span>
-											<strong><?php echo esc_html( $stat['value'] ?? '' ); ?></strong>
-										</div>
-									<?php endforeach; ?>
-								</div>
-							<?php endif; ?>
-
-							<div>
-								<?php
-								$plan_label = wa_field( 'wa_mock_plan_label', $home );
-								if ( $plan_label ) {
-									printf( '<div class="wa-phone__label">%s</div>', esc_html( $plan_label ) );
-								}
-								?>
-								<div class="wa-phone__plan">
-									<div class="wa-phone__plan-title"><?php echo esc_html( $plan ); ?></div>
-									<?php if ( $meta ) : ?>
-										<dl class="wa-phone__meta">
-											<?php foreach ( $meta as $row ) : ?>
-												<div>
-													<dt><?php echo esc_html( $row['label'] ?? '' ); ?></dt>
-													<dd><?php echo esc_html( $row['value'] ?? '' ); ?></dd>
-												</div>
-											<?php endforeach; ?>
-										</dl>
-									<?php endif; ?>
-									<?php if ( $offers ) : ?>
-										<div class="wa-phone__offers">
-											<?php foreach ( $offers as $offer ) : ?>
-												<div>
-													<strong><?php echo esc_html( $offer['text'] ?? '' ); ?></strong>
-													<span><?php echo esc_html( $offer['action'] ?? '' ); ?></span>
-												</div>
-											<?php endforeach; ?>
-										</div>
-									<?php endif; ?>
-									<?php
-									$plan_cta = wa_field( 'wa_mock_plan_cta', $home );
-									if ( $plan_cta ) {
-										printf( '<div class="wa-phone__cta">%s</div>', esc_html( $plan_cta ) );
-									}
-									?>
-								</div>
-							</div>
-
-							<?php if ( $services ) : ?>
-								<div>
-									<?php
-									$services_label = wa_field( 'wa_mock_services_label', $home );
-									if ( $services_label ) {
-										printf( '<div class="wa-phone__label">%s</div>', esc_html( $services_label ) );
-									}
-									?>
-									<ul class="wa-phone__services">
-										<?php foreach ( $services as $service ) : ?>
-											<li>
-												<span><?php echo wa_icon( $service['icon'] ?? '', 18 ); ?></span>
-												<?php echo esc_html( $service['label'] ?? '' ); ?>
-											</li>
-										<?php endforeach; ?>
-									</ul>
-								</div>
-							<?php endif; ?>
-
-							<?php
-							$partner_title = wa_field( 'wa_mock_partner_title', $home );
-							if ( $partner_title ) :
-								?>
-								<div class="wa-phone__space">
-									<?php
-									$partner_eyebrow = wa_field( 'wa_mock_partner_eyebrow', $home );
-									if ( $partner_eyebrow ) {
-										printf( '<span class="wa-phone__space-eyebrow">%s</span>', esc_html( $partner_eyebrow ) );
-									}
-									printf( '<strong>%s</strong>', esc_html( $partner_title ) );
-									$partner_body = wa_field( 'wa_mock_partner_body', $home );
-									if ( $partner_body ) {
-										printf( '<p>%s</p>', esc_html( $partner_body ) );
-									}
-									$partner_cta = wa_field( 'wa_mock_partner_cta', $home );
-									if ( $partner_cta ) {
-										printf( '<span class="wa-phone__space-cta">%s</span>', esc_html( $partner_cta ) );
-									}
-									?>
-								</div>
-							<?php endif; ?>
-
-							<?php if ( $nav ) : ?>
-								<div class="wa-phone__nav">
-									<?php foreach ( $nav as $item ) : ?>
-										<span><?php echo wa_icon( $item['icon'] ?? '', 17 ); ?><?php echo esc_html( $item['label'] ?? '' ); ?></span>
-									<?php endforeach; ?>
-								</div>
+		<?php if ( $services ) : ?>
+			<ul class="wcs-services">
+				<?php foreach ( $services as $service ) : ?>
+					<li>
+						<div>
+							<strong><?php echo esc_html( $service['name'] ?? '' ); ?></strong>
+							<?php if ( ! empty( $service['desc'] ) ) : ?>
+								<span><?php echo esc_html( $service['desc'] ); ?></span>
 							<?php endif; ?>
 						</div>
-					</div>
-				</div>
-			<?php elseif ( $image ) : ?>
-				<figure class="wa-consumer__image">
-					<img src="<?php echo esc_url( $image ); ?>" alt="<?php echo esc_attr( wa_attachment_alt( (int) wa_field( 'wa_drivers_image', $home, 0 ) ) ); ?>">
-				</figure>
-			<?php endif; ?>
-
-			<?php if ( $callouts ) : ?>
-				<ol class="wa-callouts">
-					<?php foreach ( $callouts as $i => $callout ) : ?>
-						<li>
-							<span class="wa-callouts__n"><?php echo esc_html( sprintf( '%02d', $i + 1 ) ); ?></span>
-							<span>
-								<strong><?php echo esc_html( $callout['title'] ?? '' ); ?></strong>
-								<span><?php echo esc_html( $callout['desc'] ?? '' ); ?></span>
-							</span>
-						</li>
-					<?php endforeach; ?>
-				</ol>
-			<?php endif; ?>
-		</div>
+						<?php echo wa_icon( $service['icon'] ?? '', 24 ); // phpcs:ignore WordPress.Security.EscapeOutput -- wa_icon escapes. ?>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
 	</div>
 </section>

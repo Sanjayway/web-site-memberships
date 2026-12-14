@@ -1,0 +1,31 @@
+
+# BEGIN WordPress
+# The directives (lines) between "BEGIN WordPress" and "END WordPress" are
+# dynamically generated, and should only be modified via WordPress filters.
+# Any changes to the directives between these markers will be overwritten.
+#
+# No RewriteBase on purpose: the relative "index.php" target resolves against
+# this directory, so the same file works for a root install (production) and a
+# subdirectory install (local XAMPP). The previous value, /autobenefits/, sent
+# every pretty permalink to /autobenefits/index.php, which does not exist at the
+# production docroot - Apache looped on the rewrite and returned 500 for every
+# URL except "/" (WB-1094). Saving Settings -> Permalinks on a subdirectory
+# install makes WordPress regenerate this block with an absolute RewriteBase
+# again; the Jenkins "Lint" stage fails the build if that gets committed.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . index.php [L]
+</IfModule>
+
+# END WordPress
+
+# WB-1799: nothing on the site uses XML-RPC (a password-guessing target), and the core
+# readme/license/sample-config files only advertise the WordPress version. Outside the
+# WordPress block above, so saving Settings -> Permalinks never removes it.
+<FilesMatch "^(xmlrpc\.php|readme\.html|license\.txt|wp-config-sample\.php)$">
+	Require all denied
+</FilesMatch>

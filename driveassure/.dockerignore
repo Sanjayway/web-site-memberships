@@ -1,0 +1,18 @@
+# Build context: allowlist only.
+# WordPress core + the Drive Assure theme are committed flat at the repo root (no wordpress/
+# subdir since the restructure) plus docker/ for the entrypoint script and DB-wait helper —
+# everything else (Dockerfile, compose, Jenkinsfile) is excluded to keep the build context small.
+*
+!index.php
+!license.txt
+!xmlrpc.php
+!wp-*.php
+!wp-admin
+!wp-admin/**
+!wp-includes
+!wp-includes/**
+!wp-content
+!wp-content/**
+!.htaccess
+!docker
+!docker/**

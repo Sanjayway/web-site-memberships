@@ -1,0 +1,30 @@
+<p>The Memberships Onboarding API makes it easy for Way's partners to offer Way Advantage memberships and benefits to their customers. Partners can use Way's Web Services API to integrate Way Advantage into their workflows, so they can sell Way Advantage to their customers either as part of a bundle or as a standalone product.</p>
+
+<h2 id="getting-access">Getting API access</h2>
+<p>Partners get access to each server separately, starting with Sandbox:</p>
+<ol>
+<li>The partner shares the public IP addresses that need access to the APIs.</li>
+<li>The Way team whitelists those IP addresses.</li>
+<li>The Way team generates Basic Auth credentials and shares them with the partner, together with the Sandbox address.</li>
+<li>The partner confirms they can call the API from their end.</li>
+<li>Before going live for partner customers, repeat steps 1 to 4 for Production.</li>
+</ol>
+<p>The examples on this page use the Production address. While you test, use the Sandbox address you received in its place.</p>
+
+<h2 id="authentication">Authentication</h2>
+<p>All endpoints use HTTP Basic Authentication (<code>basicAuth</code>).</p>
+<pre><code>Authorization: Basic &lt;base64(username:password)&gt;</code></pre>
+<blockquote><p>Way shares partner credentials separately. Keep them in a secret manager or environment variables and never hardcode them in source code.</p></blockquote>
+
+<h2 id="lifecycle">Membership lifecycle</h2>
+<p>Which endpoint to call at each stage of a membership:</p>
+<div class="wa-table"><table>
+<thead><tr><th>Stage</th><th>Endpoint</th><th>How to call it</th></tr></thead>
+<tbody>
+<tr><td>Purchase</td><td><a href="#createSubscription">Create / Update Subscription</a></td><td>Send a new <code>partnerMembershipId</code> to create the subscription.</td></tr>
+<tr><td>Details update or plan renewal</td><td><a href="#createSubscription">Create / Update Subscription</a></td><td>Send the same <code>partnerMembershipId</code> as the original purchase, with the changes agreed with the customer.</td></tr>
+<tr><td>Cancellation</td><td><a href="#updateSubscriptionStatus">Update Subscription Status</a></td><td>Use the original <code>partnerMembershipId</code> and set <code>status</code> to <code>Cancelled</code>.</td></tr>
+<tr><td>Lookup</td><td><a href="#getSubscriptionStatus">Get Subscription Details</a></td><td>Use the original <code>partnerMembershipId</code> to fetch the membership details.</td></tr>
+</tbody>
+</table></div>
+<blockquote><p>When updating or renewing, every mandatory field you are not changing must keep its value from the original subscription.</p></blockquote>

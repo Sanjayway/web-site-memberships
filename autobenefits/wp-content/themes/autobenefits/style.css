@@ -1,0 +1,199 @@
+/*
+Theme Name: Auto Benefits
+Theme URI: https://autobenefits.com
+Author: Auto Benefits
+Description: Marketing theme for Auto Benefits — car-service cashback and protective services for banks, credit unions and VSC providers. Static-first: all layout is inline-styled, no build step, no framework.
+Version: 1.0.4
+Requires at least: 6.0
+Tested up to: 6.6
+Requires PHP: 8.0
+License: Proprietary
+Text Domain: autobenefits
+*/
+
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+body { margin: 0; font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif; color: #15172E; background: #FFFFFF; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+img { max-width: 100%; }
+a { color: #079271; text-decoration: none; }
+a:hover { color: #05715A; text-decoration: none; }
+
+.ab-tab { height: 46px; padding: 0 20px; border-radius: 6px; font-size: 14px; font-weight: 600; font-family: "Inter", sans-serif; cursor: pointer; transition: all 120ms ease-out; background: #FFFFFF; color: #555963; border: 1px solid #E5E7EB; }
+.ab-tab:hover { background: #F3F5F9; }
+.ab-tab.is-active { background: #101223; color: #FFFFFF; border-color: #101223; }
+[hidden] { display: none !important; }
+.ab-x1:hover{background: #15172E; color: #FFFFFF}
+.ab-x2:hover{background: #15172E; color: #FFFFFF}
+.ab-x3:hover{background: #07C398; color: #101223}
+.ab-x4:focus{border: 1px solid #101223; box-shadow: 0 0 0 3px rgba(12,240,187,0.4)}
+.ab-x5:focus{border: 1px solid #101223; box-shadow: 0 0 0 3px rgba(12,240,187,0.4)}
+.ab-x6:focus{border: 1px solid #101223; box-shadow: 0 0 0 3px rgba(12,240,187,0.4)}
+.ab-x7:hover{background: #15172E}
+.ab-x7:active{transform: scale(0.98)}
+.ab-x8:hover{background: #07C398; color: #101223}
+.ab-x9:hover{color: #101223}
+.ab-x10:hover{color: #101223}
+.ab-x11:hover{color: #101223}
+.ab-x12:hover{color: #101223}
+.ab-x13:hover{color: #101223}
+.ab-x14:hover{color: #101223}
+.ab-x15:hover{color: #101223}
+.ab-x16:hover{color: #101223}
+.ab-x17:hover{color: #101223}
+.ab-x18:hover{color: #101223}
+.ab-x19:hover{color: #101223}
+.ab-x20:hover{color: #101223}
+.ab-x21:hover{color: #101223}
+.ab-x22:hover{color: #101223}
+.ab-x23:hover{color: #101223}
+.ab-x24:hover{color: #101223}
+.ab-x25:hover{color: #101223}
+.ab-x26:hover{color: #101223}
+.ab-x27:hover{color: #101223}
+.ab-x28:hover{color: #101223}
+.ab-x29:hover{color: #101223}
+.ab-x30:hover{color: #101223}
+.ab-x31:hover{color: #101223}
+.ab-x32:hover{color: #101223}
+.ab-x33:hover{color: #101223}
+.ab-x34:hover{color: #101223}
+.ab-x35:hover{color: #101223}
+.ab-x36:hover{color: #101223}
+.ab-x37:hover{color: #101223}
+.ab-x38:hover{color: #101223}
+.ab-x39:hover{color: #101223}
+.ab-x40:hover{color: #101223}
+.ab-x41:hover{color: #101223}
+.ab-x42:hover{color: #101223}
+.ab-x43:hover{color: #101223}
+.ab-x44:hover{background: #15172E; color: #FFFFFF}
+.ab-x45:hover{background: #101223; border: 1px solid #101223; color: #FFFFFF}
+.ab-x46:hover{background: #101223; border: 1px solid #101223; color: #FFFFFF}
+.ab-x47:hover{background: #101223; border: 1px solid #101223; color: #FFFFFF}
+.ab-x48:hover{background: #101223; border: 1px solid #101223; color: #FFFFFF}
+.ab-x49:hover{background: #101223; border: 1px solid #101223; color: #FFFFFF}
+.ab-x50:hover{background: #15172E; color: #FFFFFF}
+.ab-x51:hover{color: #101223}
+.ab-x52:hover{color: #101223}
+.ab-x53:hover{color: #101223}
+.ab-x54:hover{color: #101223}
+.ab-x55:hover{color: #101223}
+.ab-x56:hover{background: #15172E; color: #FFFFFF}
+.ab-x57:hover{background: #15172E; color: #FFFFFF}
+.ab-x58:hover{color: #101223}
+.ab-x59:hover{color: #101223}
+.ab-x60:hover{color: #101223}
+.ab-x61:hover{color: #101223}
+.ab-x62:hover{color: #101223}
+.ab-x63:hover{background: #15172E; color: #FFFFFF}
+.ab-x64:hover{background: #15172E; color: #FFFFFF}
+.ab-x65:hover{color: #101223}
+.ab-x66:hover{color: #101223}
+.ab-x67:hover{color: #101223}
+.ab-x68:hover{color: #101223}
+.ab-x69:hover{color: #101223}
+
+/* WordPress admin bar must not cover the sticky nav */
+body.admin-bar [style*="position: sticky"] { top: 32px; }
+@media screen and (max-width: 782px) {
+  body.admin-bar [style*="position: sticky"] { top: 46px; }
+}
+
+.screen-reader-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px); white-space: nowrap;
+}
+
+/* ---- "Trusted by lenders" row ------------------------------------------
+ * Desktop: unchanged (the track is transparent to the flex row, the copy is
+ * hidden). Mobile: one line that scrolls continuously instead of wrapping.
+ */
+.ab-lenders-track { display: contents; }
+.ab-lenders-track[aria-hidden="true"] { display: none; }
+
+@keyframes ab-marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+/* ---- Mobile ------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html { scroll-padding-top: 124px; }
+
+  /* Header: logo on its own line, links as one swipeable row underneath. */
+  .ab-header-row { gap: 10px !important; min-height: 0 !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+  .ab-header-row img { height: 26px !important; }
+  .ab-header-links {
+    flex: 1 0 100%; flex-wrap: nowrap !important; gap: 20px !important;
+    overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+            mask-image: linear-gradient(to right, #000 85%, transparent);
+    padding-right: 24px;
+  }
+  .ab-header-links::-webkit-scrollbar { display: none; }
+  .ab-header-links > a { flex-shrink: 0; }
+  .ab-header-links > a[class] { height: 38px !important; padding: 0 16px !important; }
+
+  /* Lenders marquee */
+  .ab-lenders {
+    flex: 1 0 100% !important; flex-wrap: nowrap !important; justify-content: flex-start !important;
+    gap: 0 !important; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+            mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+  .ab-lenders-track,
+  .ab-lenders-track[aria-hidden="true"] {
+    display: flex; flex-shrink: 0; gap: 40px; padding-right: 40px; white-space: nowrap;
+    animation: ab-marquee 22s linear infinite;
+  }
+  .ab-lenders:hover .ab-lenders-track,
+  .ab-lenders:active .ab-lenders-track { animation-play-state: paused; }
+
+  /* Audience tabs: one swipeable row instead of four stacked buttons. */
+  :has(> .ab-tab) { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  :has(> .ab-tab)::-webkit-scrollbar { display: none; }
+  .ab-tab { flex-shrink: 0; white-space: nowrap; }
+
+  /* Grid children must be allowed to shrink below their content width. */
+  [style*="grid-template-columns"] > * { min-width: 0; }
+
+  /* Home, cashback table: number + name + figure on one line, description below. */
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] {
+    grid-template-columns: 32px minmax(0, 1fr) auto !important; row-gap: 8px !important;
+  }
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] > :nth-child(3) { grid-column: 2 / -1; grid-row: 2; }
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] > :nth-child(4) { grid-column: 3; grid-row: 1; min-width: 0 !important; }
+
+  /* Legal: stack the "On this page" sidebar above the content. */
+  [style*="grid-template-columns: 240px 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  [style*="grid-template-columns: 240px 1fr"] > :first-child,
+  [style*="grid-template-columns: 240px 1fr"] > :first-child [style*="sticky"] { position: static !important; }
+  [style*="grid-template-columns: 1fr 1.6fr"],
+  [style*="grid-template-columns: 1fr 1fr"] { gap: 12px !important; }
+
+  /* Long emails / URLs must wrap, not widen the page. */
+  p, li, td, a[href^="mailto:"] { overflow-wrap: anywhere; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-lenders-track { animation: none !important; }
+  .ab-lenders { overflow-x: auto !important; }
+  .ab-lenders-track[aria-hidden="true"] { display: none !important; }
+}
+
+/* WB-1308: links rendered from WordPress menus (footer columns and rows). */
+.ab-mf { transition: color 120ms ease-out; }
+.ab-mf:hover { color: #101223; }
+
+/* ---- WB-1311: hover states of the swapped-in page content's buttons and cards ---- */
+.ab-c2:hover { background: #07C398; color: #101223; }
+.ab-c3:hover, .ab-c42:hover, .ab-c43:hover, .ab-c44:hover, .ab-c45:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
+.ab-c4:hover, .ab-c5:hover, .ab-c6:hover, .ab-c7:hover { box-shadow: 0px 4px 8px -2px rgba(16,24,40,0.10), 0px 2px 4px -2px rgba(16,24,40,0.06); transform: translateY(-2px); }
+.ab-c8:hover { background: #15172E; color: #FFFFFF; }
+.ab-c46:hover, .ab-c53:hover { background: #07C398; color: #101223; }
+.ab-x70:hover{color: #079271 !important}
+
+/* WB-1430: footer email sign-up (template-parts/footer-signup.php). The form is
+   HubSpot's iframe, so its fields are styled in HubSpot's form editor. */
+.ab-signup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 48px; padding: 36px 0; border-bottom: 1px solid #E5E7EB; }
+.ab-signup--inner { max-width: 1200px; margin: 0 auto; padding: 40px clamp(20px, 4vw, 32px) 0; border-bottom: 0; }
+.ab-signup__copy { display: flex; flex-direction: column; gap: 10px; max-width: 46ch; }
+.ab-signup__form { flex: 1 1 320px; max-width: 480px; }
+.ab-signup__form iframe { display: block; width: 100%; border: 0; }

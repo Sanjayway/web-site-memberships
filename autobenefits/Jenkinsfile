@@ -1,0 +1,139 @@
+pipeline {
+    agent { label 'docker' }
+
+    parameters {
+        booleanParam(name: 'FORCE_DEPLOY', defaultValue: false, description: 'Build, push, and deploy even if autobenefits/** has no changes in this build')
+    }
+
+    options {
+        // WA-3538: one build per site at a time. Two builds of the same site would share its deploy's SSH
+        // control socket (see Deploy via Ansible) and could deploy out of order; the second one waits instead.
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        REGISTRY             = 'docker.io'
+        REGISTRY_ORG         = 'waycomdoc'
+        REGISTRY_CREDENTIALS = 'docker'
+        IMAGE_NAME           = 'web-auto-benefits-wp'
+        DOCKER_CONTEXT_PATH  = 'autobenefits'
+        STACK_YAML_FILE      = '/opt/swarm/memberships/stack.yaml'
+        ANSIBLE_HOSTS        = '/opt/ansible-playbooks/swarm_tasks/memberships/hosts'
+        ANSIBLE_PLAYBOOK     = '/opt/ansible-playbooks/swarm_tasks/memberships/deploy-service.yaml'
+        SERVICE_NAME         = 'memberships_autobenefits'
+    }
+
+    triggers {
+        githubPush()
+    }
+
+    stages {
+        stage('Set Target Env') {
+            steps {
+                script {
+                    env.BRANCH_NAME = resolveBranchName()
+                    env.IMAGE_TAG = defineTargetEnv(env.BRANCH_NAME)
+                    if (env.IMAGE_TAG == 'none') {
+                        error "Branch '${env.BRANCH_NAME}' is not mapped to an environment (expected dev, qa, staging, or master)"
+                    }
+                    echo "Target env: ${env.IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                // WB-1094: a RewriteBase (or absolute /autobenefits/ target) from a subdirectory
+                // install sends every pretty URL into a rewrite loop -> Apache 500 in production.
+                sh """
+                    if grep -nE '^[^#]*(RewriteBase|/autobenefits/index\\.php)' ${DOCKER_CONTEXT_PATH}/.htaccess; then
+                        echo "autobenefits/.htaccess must not set RewriteBase or rewrite to /autobenefits/ (see WB-1094)"
+                        exit 1
+                    fi
+                """
+                // WB-1413: the developer docs' public files stay clean (no internal or staging
+                // addresses, developer comments or deprecated fields) and data/ is not served.
+                sh "sh ${DOCKER_CONTEXT_PATH}/scripts/check-public-docs.sh"
+            }
+        }
+
+        stage('Build Image') {
+            when { anyOf { changeset "autobenefits/**"; expression { params.FORCE_DEPLOY } } }
+            steps {
+                sh """
+                    docker build \\
+                        -t ${REGISTRY_ORG}/${IMAGE_NAME}:${env.IMAGE_TAG}-${BUILD_NUMBER} \\
+                        ${DOCKER_CONTEXT_PATH}
+                """
+            }
+        }
+
+        stage('Push Image') {
+            when { anyOf { changeset "autobenefits/**"; expression { params.FORCE_DEPLOY } } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: "${REGISTRY_CREDENTIALS}", usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
+                    sh """
+                        echo "\$REG_PASS" | docker login ${REGISTRY} -u "\$REG_USER" --password-stdin
+                        docker push ${REGISTRY_ORG}/${IMAGE_NAME}:${env.IMAGE_TAG}-${BUILD_NUMBER}
+                    """
+                }
+            }
+        }
+
+        stage('Set Host') {
+            when { anyOf { changeset "autobenefits/**"; expression { params.FORCE_DEPLOY } } }
+            steps {
+                script {
+                    def tagToHost = [
+                        'prod':    'swarmovh01',
+                    ]
+                    env.HOST = tagToHost[env.IMAGE_TAG]
+                    echo "Deployment host: ${env.HOST}"
+                }
+            }
+        }
+
+        stage('Deploy via Ansible') {
+            agent { label 'master' }
+            when { anyOf { changeset "autobenefits/**"; expression { params.FORCE_DEPLOY } } }
+            environment {
+                // WA-3538: all three sites deploy from this node as the same user, so by default they share one
+                // SSH control socket; when one deploy closes it, the others report UNREACHABLE mid-update.
+                ANSIBLE_SSH_CONTROL_PATH_DIR = '~/.ansible/cp/memberships_autobenefits'
+            }
+            steps {
+                script {
+                    echo "Deploying ${SERVICE_NAME} → ${IMAGE_NAME}:${env.IMAGE_TAG}-${BUILD_NUMBER}"
+                    ansiblePlaybook(
+                        inventory:              env.ANSIBLE_HOSTS,
+                        playbook:               env.ANSIBLE_PLAYBOOK,
+                        credentialsId:          '7',
+                        disableHostKeyChecking: true,
+                        extras:                 "-e stack_yaml_file='${env.STACK_YAML_FILE}' -e image_name='${IMAGE_NAME}' -e image_tag='${env.IMAGE_TAG}-${BUILD_NUMBER}' -e service_name='${SERVICE_NAME}' -e host='${env.HOST}'"
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
+
+def resolveBranchName() {
+    // BRANCH_NAME is only set by Multibranch Pipeline jobs; this job uses a
+    // plain githubPush() trigger, so fall back to GIT_BRANCH from the
+    // implicit `checkout scm` (typically "origin/<branch>").
+    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'unknown'
+    return branch.replaceFirst(/^origin\//, '')
+}
+
+def defineTargetEnv(branch) {
+    switch (branch) {
+        case 'master': return 'prod'
+        default: return 'none'
+    }
+}

@@ -1,0 +1,23 @@
+# WordPress root-install rewrite block. Committed on purpose: "wp rewrite flush" runs
+# under WP-CLI's PHP SAPI, which WordPress cannot identify as Apache, so it skips writing
+# this file. The index.php target is relative and there is no RewriteBase conflict, so the
+# same block works at the container's mount point.
+# BEGIN WordPress
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteBase /
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . index.php [L]
+</IfModule>
+# END WordPress
+
+# WB-1801 (as WB-1799 on autobenefits.com): nothing on the site uses XML-RPC (a
+# password-guessing target), and the core readme/license/sample-config files only advertise
+# the WordPress version. Outside the WordPress block above, so saving Settings -> Permalinks
+# never removes it.
+<FilesMatch "^(xmlrpc\.php|readme\.html|license\.txt|wp-config-sample\.php)$">
+	Require all denied
+</FilesMatch>

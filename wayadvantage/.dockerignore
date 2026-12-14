@@ -1,0 +1,21 @@
+# Allowlist: everything is excluded, then the pieces the image needs are added back.
+# Mirrors driveassure/.dockerignore - keep the two in sync when either changes.
+*
+
+!wp-admin/
+!wp-includes/
+!wp-content/
+!index.php
+!wp-*.php
+!xmlrpc.php
+!.htaccess
+!docker/
+
+# Never ship these, even if they exist locally.
+wp-content/uploads/
+wp-content/upgrade/
+wp-content/cache/
+.env
+.git
+node_modules
+README.md

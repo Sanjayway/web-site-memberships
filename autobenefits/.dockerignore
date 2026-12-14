@@ -1,0 +1,19 @@
+# Build context: allowlist only.
+# WordPress core + the AutoBenefits theme are committed flat at the repo root (no wordpress/
+# subdir) plus docker/ for the entrypoint script and DB-wait helper — everything else
+# (Dockerfile, compose, Jenkinsfile) is excluded to keep the build context small.
+*
+!index.php
+!license.txt
+!readme.html
+!xmlrpc.php
+!wp-*.php
+!wp-admin
+!wp-admin/**
+!wp-includes
+!wp-includes/**
+!wp-content
+!wp-content/**
+!.htaccess
+!docker
+!docker/**

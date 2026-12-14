@@ -1,0 +1,69 @@
+# Local check:  docker compose up --build   ->  http://localhost:8080
+#
+# This file is for LOCAL development only (production is the Swarm stack, not this file).
+# It ships a throwaway MySQL container so you can boot against a genuinely blank database
+# with zero setup: the entrypoint sees no WordPress tables, runs "wp core install" once,
+# activates the theme, and seeds the launch content. Wait for the healthcheck to go
+# healthy before hitting the site - no manual wp-admin steps.
+#
+# Every value below has a working default except the eight WordPress keys and salts, which
+# have none on purpose (they are secrets): copy .env.example to .env (gitignored) and
+# generate them there first - compose refuses to start without them. To point at your own
+# blank database instead of the bundled one, also set DB_HOST / DB_NAME / DB_USER /
+# DB_PASSWORD in .env - they override the defaults here.
+# Admin login for the first-boot install defaults to admin / admin.
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-wayadvantage}
+      MYSQL_USER: ${DB_USER:-wayadvantage}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-wayadvantage}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      # Persist the Media Library across rebuilds. On the Swarm stack the equivalent
+      # bind mount / volume for /var/www/html/wp-content/uploads is required too, or
+      # editor-uploaded images vanish on redeploy (the bundled seed images self-heal
+      # on boot regardless - see docker/entrypoint.sh).
+      - wp-uploads:/var/www/html/wp-content/uploads
+    environment:
+      DB_HOST: ${DB_HOST:-db:3306}
+      DB_NAME: ${DB_NAME:-wayadvantage}
+      DB_USER: ${DB_USER:-wayadvantage}
+      DB_PASSWORD: ${DB_PASSWORD:-wayadvantage}
+      SITE_URL: ${SITE_URL:-http://localhost:8080}
+      WA_SEED_ON_BOOT: ${WA_SEED_ON_BOOT:-true}
+      WA_ADMIN_USER: ${WA_ADMIN_USER:-admin}
+      WA_ADMIN_PASSWORD: ${WA_ADMIN_PASSWORD:-admin}
+      WA_ADMIN_EMAIL: ${WA_ADMIN_EMAIL:-admin@example.com}
+      WA_SITE_TITLE: ${WA_SITE_TITLE:-WayAdvantage}
+      AUTH_KEY: ${AUTH_KEY:?set the WordPress keys and salts in .env - see .env.example}
+      SECURE_AUTH_KEY: ${SECURE_AUTH_KEY:?set the WordPress keys and salts in .env - see .env.example}
+      LOGGED_IN_KEY: ${LOGGED_IN_KEY:?set the WordPress keys and salts in .env - see .env.example}
+      NONCE_KEY: ${NONCE_KEY:?set the WordPress keys and salts in .env - see .env.example}
+      AUTH_SALT: ${AUTH_SALT:?set the WordPress keys and salts in .env - see .env.example}
+      SECURE_AUTH_SALT: ${SECURE_AUTH_SALT:?set the WordPress keys and salts in .env - see .env.example}
+      LOGGED_IN_SALT: ${LOGGED_IN_SALT:?set the WordPress keys and salts in .env - see .env.example}
+      NONCE_SALT: ${NONCE_SALT:?set the WordPress keys and salts in .env - see .env.example}
+
+volumes:
+  db-data:
+  wp-uploads:

@@ -1,0 +1,10 @@
+# WB-1412: nothing in data/ is served to browsers. PHP reads these files when it seeds the
+# site and creates the developer portal drafts (inc/seed.php, inc/content-sync-developer.php);
+# visitors only ever see the rendered pages.
+<IfModule mod_authz_core.c>
+	Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+	Order allow,deny
+	Deny from all
+</IfModule>

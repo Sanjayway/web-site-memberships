@@ -1,0 +1,607 @@
+<p><strong>Version:</strong> 2.0</p>
+
+<p><strong>Audience:</strong> Partner engineering teams embedding Drive Assure's car wash frame in their web page or app for their <strong>members</strong> (customers with a car wash membership you enrolled with Drive Assure).</p>
+
+<p>This page is the complete reference for this integration. It describes every call you make, in the order you make them, with a sample request and the response you get back.</p>
+
+<p>Drive Assure publishes one guide for each channel (Partner API or iFrame) and customer type (members or standalone customers). If you use more than one, read each guide; the calls are shared.</p>
+
+<h2 id="overview">1. Overview</h2>
+
+<p>The car wash iFrame puts Drive Assure's car wash frame inside your web page or app, under your brand. The frame runs search, location details, checkout, payment, confirmation and the customer's orders. Your backend makes one call to start a session; everything else happens in the frame. Screens, e-mails and SMS never mention Drive Assure.</p>
+
+<div class="da-table"><table>
+<tbody>
+<tr><td>Who</td><td>Customers with a car wash membership you enrolled with Drive Assure</td></tr>
+<tr><td>How you identify them</td><td><code>partnerMembershipId</code></td></tr>
+<tr><td>Price</td><td>Member price: plan benefits (free washes, discounts, cashback) applied in the frame</td></tr>
+<tr><td>Payment</td><td>The member pays in the frame (card, Apple Pay, Google Pay, PayPal, Venmo, wallet). Nothing is billed to you</td></tr>
+<tr><td>Receipt cashback (out-of-network locations)</td><td>In the frame, when the member's plan allows it. Paid by Drive Assure</td></tr>
+<tr><td>Needs a Drive Assure account or sign-in</td><td>No</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="before-you-start">2. Before you start</h2>
+
+<h3 id="what-drive-assure-provides">What Drive Assure provides</h3>
+
+<div class="da-table"><table>
+<thead><tr><th>Item</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Client ID and client secret</td><td>One pair for <strong>staging</strong> and one for <strong>production</strong>. Delivered through a secure channel.</td></tr>
+<tr><td>Access</td><td>Your account is enabled for the iFrame for members, with the scopes agreed with Drive Assure.</td></tr>
+<tr><td>Webhook signing secret</td><td>Used to verify webhooks (section 7).</td></tr>
+<tr><td>Frame origin</td><td>The origin of <code>frameUrl</code>, used to check messages from the frame (Step 5).</td></tr>
+<tr><td>Test data (staging)</td><td>Test membership IDs.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="what-you-provide-to-drive-assure">What you provide to Drive Assure</h3>
+
+<div class="da-table"><table>
+<thead><tr><th>Item</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Membership IDs</td><td>The <code>partnerMembershipId</code> you used when enrolling each member.</td></tr>
+<tr><td>Consent</td><td>Your customers agree to their phone number (and e-mail, if sent) being shared with Drive Assure to fulfil and message about their car wash orders.</td></tr>
+<tr><td>Webhook URL</td><td>HTTPS endpoint on your server for order updates (recommended).</td></tr>
+<tr><td>Logo and support contact</td><td>Shown in customer e-mails / SMS sent under your name.</td></tr>
+<tr><td>Technical contact</td><td>E-mail of the engineer(s) responsible for the integration.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="environments">Environments</h3>
+
+<div class="da-table"><table>
+<thead><tr><th>Environment</th><th>Base URL</th></tr></thead>
+<tbody>
+<tr><td>Production</td><td><code>https://www.driveassure.com/api/v1/partner/car-wash</code></td></tr>
+</tbody>
+</table></div>
+
+<p>The authentication endpoint is <code>https://www.driveassure.com/api/v1/partner/authenticate</code>. All other paths on this page are relative to the base URL.</p>
+
+<p>Your staging base URL is sent to you with your staging credentials. The examples on this page use the production address; while you test, use the staging address in its place.</p>
+
+<h3 id="important-rule-call-the-api-only-from-your-backend">Important rule: call the API only from your backend</h3>
+
+<p>Your client secret and access tokens must <strong>never</strong> be placed in browser code, mobile apps, or anything that runs on your customer's device. Your app talks to <strong>your backend</strong>; your backend calls the API (including the call that starts an iFrame session).</p>
+
+<pre><code class="language-text">Customer's device (your app)  →  Your backend  →  Partner Car Wash API</code></pre>
+
+<h2 id="identifying-the-member">3. Identifying the member: <code>partnerMembershipId</code></h2>
+
+<p>The ID you used when enrolling the member. Bookings and member pricing need an <strong>active</strong> membership (<code>403 MEMBERSHIP_INACTIVE</code> otherwise). Order reads, history, Mark completed and Cancel keep working after the membership ended.</p>
+
+<p>Send only <code>partnerMembershipId</code>. Never send a <code>customer</code> object for a member.</p>
+
+<h2 id="conventions-and-errors">4. Conventions and errors</h2>
+
+<div class="da-table"><table>
+<thead><tr><th>Topic</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td>Format</td><td>JSON, UTF-8.</td></tr>
+<tr><td>Auth header</td><td><code>Authorization: Bearer &lt;access_token&gt;</code> on every call except authenticate.</td></tr>
+<tr><td>Money</td><td>Decimal with 2 places, <code>currency</code> is <code>USD</code>.</td></tr>
+<tr><td>Order dates</td><td>ISO-8601 local date-time of the location, e.g. <code>2026-11-15T10:31:00</code>. Webhook <code>occurredAt</code> and session <code>expiresAt</code> are UTC (<code>Z</code>).</td></tr>
+<tr><td>IDs</td><td><code>orderId</code> is returned by the API. Use it exactly as returned.</td></tr>
+<tr><td>Request ID</td><td>Every response has an <code>X-Request-Id</code> header (also in error bodies). Include it when you contact support.</td></tr>
+<tr><td>New fields</td><td>Ignore fields you don't know. New optional fields may be added to responses and webhooks.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Error body.</strong> Successful responses return the resource directly. Errors always look like this:</p>
+
+<pre><code class="language-json">{
+  "error": {
+    "code": "INVALID_REQUEST",
+    "message": "Invalid request",
+    "reason": "INVALID_PHONE",
+    "retryable": false,
+    "requestId": "c1f0a2b4-7d2e-4c1a-9f3b-2a6c8e0d5b11"
+  }
+}</code></pre>
+
+<p>Always use <code>code</code> (not <code>message</code>) in your code. <code>reason</code> is present only when there is more detail. If <code>retryable</code> is <code>true</code>, retry later with backoff. All codes are listed in section 8.</p>
+
+<h2 id="rate-limits-and-other-limits">5. Rate limits and other limits</h2>
+
+<h3 id="request-rate-limit">Request rate limit</h3>
+
+<div class="da-table"><table>
+<thead><tr><th>Rule</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Limit</td><td><strong>120 requests per minute per partner</strong> (all your calls together, all endpoints). The same limit applies to every partner.</td></tr>
+<tr><td>Window</td><td>Fixed one-minute windows.</td></tr>
+<tr><td>Over the limit</td><td><code>429 RATE_LIMITED</code> with a <code>Retry-After</code> header (seconds until the next window). <code>retryable</code> is <code>true</code>.</td></tr>
+<tr><td>Authenticate</td><td><code>POST /api/v1/partner/authenticate</code> counts too. Cache your token (Step 1); never request one per call.</td></tr>
+<tr><td>Frame calls</td><td>Calls made <strong>by the frame</strong> in your customer's browser are limited per frame session, not against your 120 / minute. Your <code>POST /sessions</code> calls do count.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Example <code>429</code> response</strong></p>
+
+<pre><code class="language-http">HTTP/1.1 429 Too Many Requests
+Retry-After: 18
+X-Request-Id: 0b5c2d1e-…
+Content-Type: application/json
+
+{ "error": { "code": "RATE_LIMITED", "message": "Too many requests", "retryable": true, "requestId": "0b5c2d1e-…" } }</code></pre>
+
+<p><strong>How to stay within the limit</strong></p>
+
+<ul>
+<li>Cache the access token (Step 1) and reuse it.</li>
+<li>Use webhooks (section 7) instead of polling order status.</li>
+<li>On <code>429</code>, wait <code>Retry-After</code> seconds, then retry. For other retryable errors use exponential backoff (for example 1 s, 2 s, 4 s, max 3 tries).</li>
+<li>Need more than 120 / minute in production? Ask your Drive Assure integration contact before go-live.</li>
+</ul>
+
+<h3 id="other-limits">Other limits</h3>
+
+<div class="da-table"><table>
+<thead><tr><th>Limit</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Page size</td><td>Max 50 (default 20)</td></tr>
+<tr><td>Access token</td><td>Valid 3600 seconds (<code>expires_in</code>)</td></tr>
+<tr><td>Launch token</td><td>Single use, 120 seconds</td></tr>
+<tr><td>Frame session</td><td>30 minutes from launch</td></tr>
+<tr><td>Webhook retries</td><td>About 30 s, 2 min, 10 min, 30 min after a failed delivery</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="iframe-flow-step-by-step">6. iFrame flow, step by step</h2>
+
+<p>Drive Assure's car wash frame runs the search, details, checkout, payment, confirmation and orders screens inside your page or app. <strong>You make only the calls below</strong>; everything inside the frame is handled by Drive Assure.</p>
+
+<div class="da-table"><table>
+<thead><tr><th>Step</th><th>Who</th><th>What</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Your backend</td><td>Authenticate (scopes <code>carwash.session</code> and <code>carwash.read</code>)</td></tr>
+<tr><td>2</td><td>Your backend</td><td><code>POST /sessions</code> for the member → <code>frameUrl</code></td></tr>
+<tr><td>3</td><td>Your page / app</td><td>Load <code>frameUrl</code> in an iframe or web view</td></tr>
+<tr><td>4</td><td>Customer</td><td>Uses the frame: search → details → checkout → pay → wash code → "Completed"</td></tr>
+<tr><td>5</td><td>Your page / app</td><td>Handle <code>carwash.session.expired</code> (new session after 30 minutes)</td></tr>
+<tr><td>6</td><td>Your backend</td><td>Follow orders: status, history, webhooks, statement</td></tr>
+</tbody>
+</table></div>
+
+<pre><code class="language-text">Your app ──▶ Your backend ──POST /sessions──▶ API ──▶ launchToken + frameUrl
+Your page ◀── frameUrl ───────────────────────────────┘
+Your page: &lt;iframe src="{frameUrl}"&gt;  ──▶  frame shows car washes for this member</code></pre>
+
+<h3 id="step-1-authenticate">Step 1: Authenticate (<code>POST /api/v1/partner/authenticate</code>)</h3>
+
+<p>The token identifies <strong>you</strong> (the partner), not the customer.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST https://www.driveassure.com/api/v1/partner/authenticate
+Content-Type: application/json
+
+{
+  "grant_type": "client_credentials",
+  "client_id": "&lt;your client id&gt;",
+  "client_secret": "&lt;your client secret&gt;",
+  "scope": "carwash.session carwash.read"
+}</code></pre>
+
+<div class="da-table"><table>
+<thead><tr><th>Scope</th><th>Allows</th></tr></thead>
+<tbody>
+<tr><td><code>carwash.session</code></td><td>Start an iFrame session (Step 2)</td></tr>
+<tr><td><code>carwash.read</code></td><td>Order status, history and statements (Step 6)</td></tr>
+</tbody>
+</table></div>
+
+<p>Request only the scopes you use. A call without the required scope returns <code>403 INSUFFICIENT_SCOPE</code>.</p>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "access_token": "eyJraWQiOi...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "carwash.session carwash.read"
+}</code></pre>
+
+<p><strong>Token rules</strong></p>
+
+<ul>
+<li><strong>Cache the token</strong> on your backend and reuse it for all calls and all customers until shortly before it expires. Do not request a token per call.</li>
+<li>There is no refresh token. When it expires, request a new one.</li>
+<li>On <code>401 UNAUTHORIZED</code>, get a new token and retry the call once.</li>
+<li>Never log the client secret or full tokens.</li>
+</ul>
+
+<p><strong>Errors:</strong> <code>401</code> (wrong client ID / secret), <code>400</code> (unknown scope).</p>
+
+<h3 id="step-2-start-a-session">Step 2: Start a session (<code>POST /sessions</code>)</h3>
+
+<p>Called by <strong>your backend</strong> every time the customer opens car wash.</p>
+
+<div class="da-table"><table>
+<thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>partnerMembershipId</code></td><td>yes</td><td>The member's ID (section 3). Membership must be active.</td></tr>
+<tr><td><code>parentOrigin</code></td><td>no</td><td>The <code>https</code> origin of the web page that embeds the frame (no path), e.g. <code>https://www.example.com</code>. Nothing to register. Omit it for app web views.</td></tr>
+<tr><td><code>phone</code>, <code>email</code></td><td>no</td><td>Contact you have verified, used for order messages.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST /sessions
+Authorization: Bearer &lt;access_token&gt;
+Content-Type: application/json
+
+{
+  "partnerMembershipId": "M-100234",
+  "parentOrigin": "https://www.example.com",
+  "phone": "+13105550100",
+  "email": "member@example.com"
+}</code></pre>
+
+<p><strong>Response</strong> <code>201 Created</code> (<code>Cache-Control: no-store</code>)</p>
+
+<pre><code class="language-json">{
+  "launchToken": "672532.Q2ZYbGZ3dE5hU0tqbW1yX0R4cE9wN2l6",
+  "expiresAt": "2026-11-20T17:10:00Z",
+  "frameUrl": "https://www.driveassure.com/?partner=your-client-id#lt=672532.Q2ZYbGZ3dE5hU0tqbW1yX0R4cE9wN2l6"
+}</code></pre>
+
+<p>Return <code>frameUrl</code> to your page or app and load it <strong>straight away</strong>: the launch token is <strong>single use</strong> and valid for <strong>120 seconds</strong>. Never store or reuse <code>frameUrl</code>. The token is in the URL fragment (<code>#lt=</code>), so it is not sent to servers or logs. Do not move it into a query string.</p>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code> (bad <code>parentOrigin</code>), <code>403 INSUFFICIENT_SCOPE</code>, <code>403 PARTNER_NOT_ENABLED</code> (iFrame not enabled for you), <code>403 MEMBERSHIP_INACTIVE</code>, <code>404 MEMBERSHIP_NOT_FOUND</code>, <code>429 RATE_LIMITED</code>.</p>
+
+<p><strong>Example backend endpoint</strong> (Node.js / Express). Your page calls it, and it calls <code>POST /sessions</code>:</p>
+
+<pre><code class="language-js">app.post("/my-backend/carwash-session", requireLogin, async (req, res) =&gt; {
+  const c = req.user; // your signed-in member
+  const body = { partnerMembershipId: c.membershipId, phone: c.phone, email: c.email };
+  body.parentOrigin = "https://www.example.com"; // omit for app web views
+
+  const r = await fetch(`${BASE_URL}/sessions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${await getCachedToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) return res.status(502).json({ error: "carwash_unavailable" });
+  const { frameUrl } = await r.json();
+  res.set("Cache-Control", "no-store").json({ frameUrl });
+});</code></pre>
+
+<h3 id="step-3-load-the-frame">Step 3: Load the frame</h3>
+
+<p><strong>Web page</strong></p>
+
+<pre><code class="language-html">&lt;iframe id="carwash-frame"
+        src="{frameUrl}"
+        allow="payment; geolocation"
+        style="width:100%;height:100%;border:0"&gt;&lt;/iframe&gt;</code></pre>
+
+<ul>
+<li><code>allow="payment"</code> is needed for Apple Pay / Google Pay; <code>geolocation</code> lets the frame offer "near me".</li>
+<li>The frame can be embedded in any of your pages; nothing has to be registered with Drive Assure.</li>
+</ul>
+
+<p><strong>Mobile app (web view)</strong></p>
+
+<p>Load <code>frameUrl</code> in a web view (iOS <code>WKWebView</code>, Android <code>WebView</code>) with JavaScript and DOM storage enabled. Omit <code>parentOrigin</code> in Step 2. Card, PayPal and Venmo work in any web view; for Apple Pay / Google Pay follow your platform's web-payment rules.</p>
+
+<h3 id="step-4-what-the-customer-does-in-the-frame">Step 4: What the customer does in the frame</h3>
+
+<p>No calls from you. The frame shows, in order:</p>
+
+<div class="da-table"><table>
+<thead><tr><th>Screen</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Landing / search</td><td>Search by place or "near me"; list of car washes</td></tr>
+<tr><td>Location details</td><td>Packages with the member price and benefit ("1 free wash left")</td></tr>
+<tr><td>Checkout</td><td>Vehicle (where needed), price summary with benefit, wallet</td></tr>
+<tr><td>Payment</td><td>Card, Apple Pay, Google Pay, PayPal, Venmo, wallet. <strong>Drive Assure charges the member</strong></td></tr>
+<tr><td>Confirmation</td><td>Wash code (QR / barcode / code) and redemption steps; confirmation e-mail / SMS under your brand</td></tr>
+<tr><td>Orders</td><td>Upcoming / past orders, wash codes, "Completed" button</td></tr>
+<tr><td>Receipt upload (out-of-network)</td><td>When the member's plan allows it. Cashback is paid by Drive Assure</td></tr>
+<tr><td>Cancel</td><td>Not in the frame. Drive Assure support cancels and refunds</td></tr>
+</tbody>
+</table></div>
+
+<p>Nothing is billed to you for iFrame orders.</p>
+
+<h3 id="step-5-session-expiry-required">Step 5: Session expiry (required)</h3>
+
+<p>The frame session lasts <strong>30 minutes</strong> from launch (not extended by activity). When it ends, the frame tells your page and waits for a new session. An open checkout is kept on Drive Assure's side and no payment is taken until the customer confirms, so nothing is lost.</p>
+
+<p><strong>Message from the frame</strong> (<code>window.parent.postMessage</code>):</p>
+
+<pre><code class="language-json">{ "type": "carwash.session.expired" }</code></pre>
+
+<p>It is sent to the <code>parentOrigin</code> you gave in Step 2, or, when you did not send one, to the origin of the page that loaded the frame (from the referrer; do not set <code>Referrer-Policy: no-referrer</code> on that page). It is never sent to <code>*</code> and carries no token, ID or personal data.</p>
+
+<p><strong>Your page: check the origin, get a new session, reload the frame</strong></p>
+
+<pre><code class="language-js">window.addEventListener("message", async (event) =&gt; {
+  if (event.origin !== FRAME_ORIGIN || event.data?.type !== "carwash.session.expired") return;
+  const { frameUrl } = await fetch("/my-backend/carwash-session", { method: "POST" }).then(r =&gt; r.json());
+  document.getElementById("carwash-frame").src = frameUrl;
+});</code></pre>
+
+<p><code>FRAME_ORIGIN</code> is the origin of <code>frameUrl</code> (given to you at onboarding). After the reload the frame reopens the customer's open checkout (same package, price recalculated).</p>
+
+<p><strong>App web views:</strong> receive the same message through your web view's JavaScript message handler (for example <code>WKScriptMessageHandler</code> on iOS, <code>WebMessageListener</code> / <code>addJavascriptInterface</code> on Android), call your backend, and load the new <code>frameUrl</code> in the same web view.</p>
+
+<p>If your page does not handle the message, the frame shows "Your session has ended, please reopen car wash".</p>
+
+<h3 id="step-6-follow-orders-from-your-backend">Step 6: Follow orders from your backend</h3>
+
+<p>Your backend reads iFrame orders with the calls below (scope <code>carwash.read</code>). iFrame orders have <code>channel</code> <code>IFRAME</code> and <code>partnerOrderReference</code> <code>null</code>; <code>billedAmount</code> is what the customer paid in the frame.</p>
+
+<p>Do not call Mark completed or Cancel for iFrame orders: the customer marks them completed in the frame, and Drive Assure support cancels and refunds them.</p>
+
+<div class="da-table"><table>
+<thead><tr><th>Need</th><th>Call</th></tr></thead>
+<tbody>
+<tr><td>Current status of one order</td><td><code>GET /orders/{orderId}</code></td></tr>
+<tr><td>The member's orders</td><td><code>GET /members/{partnerMembershipId}/orders</code></td></tr>
+<tr><td>Completed / cancelled</td><td>Webhooks <code>carwash.order.completed</code> / <code>carwash.order.cancelled</code> (section 7)</td></tr>
+<tr><td>Monthly overview</td><td><code>GET /statements/{YYYY-MM}</code></td></tr>
+</tbody>
+</table></div>
+
+<h4 id="order-status">Order status: <code>GET /orders/{orderId}</code></h4>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /orders/OGI5767301
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "orderId": "OGI5767301",
+  "partnerOrderReference": null,
+  "partnerMembershipId": "M-100234",
+  "partnerCustomerId": null,
+  "customerType": "MEMBER",
+  "status": "COMPLETED",
+  "channel": "IFRAME",
+  "locationId": "9166059",
+  "locationName": "Los Feliz Car Wash",
+  "packageId": "9360951",
+  "packageName": "Regular Wash",
+  "price": 22.99,
+  "tax": 1.80,
+  "discountAmount": 22.99,
+  "billedAmount": 1.80,
+  "cashbackAmount": 0.00,
+  "currency": "USD",
+  "orderedAt": "2026-11-02T09:12:00",
+  "validUntil": "2027-05-02T23:59:59",
+  "completedAt": "2026-11-02T10:05:00",
+  "washCode": { "type": "QR_CODE", "value": "OGI5767301", "image": "data:image/png;base64,iVBORw0..." }
+}</code></pre>
+
+<div class="da-table"><table>
+<thead><tr><th>Field</th><th>Values</th></tr></thead>
+<tbody>
+<tr><td><code>status</code></td><td><code>CONFIRMED</code> (booked, unused), <code>COMPLETED</code>, <code>CANCELLED</code>, <code>EXPIRED</code> (unused after <code>validUntil</code>)</td></tr>
+<tr><td><code>channel</code></td><td><code>IFRAME</code> (booked and paid in the frame)</td></tr>
+<tr><td><code>customerType</code></td><td><code>MEMBER</code></td></tr>
+<tr><td><code>completedAt</code> / <code>cancelledAt</code></td><td>Present once completed / cancelled</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Errors:</strong> <code>404 ORDER_NOT_FOUND</code> (unknown, or not yours).</p>
+
+<h4 id="order-history">Order history: <code>GET /members/{partnerMembershipId}/orders</code></h4>
+
+<div class="da-table"><table>
+<thead><tr><th>Parameter</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>type</code></td><td><code>ALL</code> (default), <code>UPCOMING</code> (confirmed, still valid), <code>PAST</code> (completed, cancelled, expired)</td></tr>
+<tr><td><code>page</code>, <code>size</code></td><td>Default 1 / 20, <code>size</code> max 50</td></tr>
+</tbody>
+</table></div>
+
+<p>Newest first. No orders → <code>"orders": []</code>. Each order has the same fields as Order status, and the response has <code>paging</code>:</p>
+
+<pre><code class="language-json">{ "orders": [ { "orderId": "OGI5767301", "…": "order fields as in Order status" } ],
+  "paging": { "page": 1, "size": 20, "totalRecords": 1, "totalPages": 1 } }</code></pre>
+
+<p><strong>Errors:</strong> <code>404 MEMBERSHIP_NOT_FOUND</code>, <code>400 INVALID_REQUEST</code> (bad <code>type</code> / paging).</p>
+
+<h4 id="monthly-statement">Monthly statement: <code>GET /statements/{YYYY-MM}</code></h4>
+
+<p>One statement for your account. It lists your iFrame orders for information; they are not billed to you.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /statements/2026-11
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "partner": "your-client-id",
+  "month": "2026-11",
+  "periodStart": "2026-11-01",
+  "periodEnd": "2026-11-30",
+  "complete": false,
+  "lines": [
+    { "type": "IFRAME_ORDER", "orderId": "OGI5767301", "partnerReference": null,
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "IFRAME", "date": "2026-11-02", "status": "COMPLETED",
+      "price": 22.99, "tax": 1.80, "coveredByPlan": 22.99, "amount": 0.00 },
+    { "type": "IFRAME_ORDER", "orderId": "OGI5767725", "partnerReference": null,
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "IFRAME", "date": "2026-11-21", "status": "CONFIRMED",
+      "price": 22.99, "tax": 1.80, "coveredByPlan": 0.00, "amount": 0.00 }
+  ],
+  "totals": { "apiOrders": 0, "apiOrderAmount": 0.00, "apiCancellations": 0, "apiCreditAmount": 0.00,
+              "receipts": 0, "receiptCashbackAmount": 0.00, "amountDue": 0.00,
+              "iframeOrders": 2, "iframePaidByCustomers": 26.59, "currency": "USD" }
+}</code></pre>
+
+<div class="da-table"><table>
+<thead><tr><th>Line <code>type</code></th><th>Meaning</th><th><code>amount</code></th></tr></thead>
+<tbody>
+<tr><td><code>IFRAME_ORDER</code></td><td>iFrame order (paid by the customer in the frame)</td><td>Information only, not billed (<code>amount</code> 0.00)</td></tr>
+</tbody>
+</table></div>
+
+<p><code>iframePaidByCustomers</code> is what your customers paid in the frame. Nothing is billed to you, so <code>amountDue</code> is 0.00 when you use only the iFrame. <code>complete</code> is <code>false</code> for the current month (lines can still change). Future months → <code>400 INVALID_REQUEST</code>.</p>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code> (bad or future month).</p>
+
+<h2 id="webhooks">7. Webhooks</h2>
+
+<p>Drive Assure sends a <code>POST</code> to your webhook URL when an order is completed or cancelled in the frame. Webhooks are not sent for changes made by Drive Assure customer support; read the order (Step 6) to see those.</p>
+
+<div class="da-table"><table>
+<thead><tr><th>event</th><th>Sent when</th></tr></thead>
+<tbody>
+<tr><td><code>carwash.order.completed</code></td><td>An order was marked completed</td></tr>
+<tr><td><code>carwash.order.cancelled</code></td><td>An order was cancelled</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Setup:</strong> webhooks are sent only to an <code>https</code> URL. Give Drive Assure your URL at onboarding; Drive Assure gives you the signing secret over a secure channel.</p>
+
+<h3 id="7-1-request-from-drive-assure-to-you">7.1 Request (from Drive Assure to you)</h3>
+
+<pre><code class="language-http">POST {your webhook URL}
+Content-Type: application/json
+User-Agent: DriveAssure-PartnerName
+X-Event-Id: 6b1f0c1e-2c55-4c7f-9d0b-6a9f3a2b1e77
+X-Signature: t=1793642700,v1=5f2b9c…</code></pre>
+
+<pre><code class="language-json">{
+  "event": "carwash.order.completed",
+  "eventId": "6b1f0c1e-2c55-4c7f-9d0b-6a9f3a2b1e77",
+  "occurredAt": "2026-11-02T18:05:00Z",
+  "order": {
+    "orderId": "OGI5767301",
+    "partnerOrderReference": null,
+    "partnerMembershipId": "M-100234",
+    "partnerCustomerId": null,
+    "customerType": "MEMBER",
+    "status": "COMPLETED",
+    "channel": "IFRAME",
+    "completedAt": "2026-11-02T10:05:00"
+  }
+}</code></pre>
+
+<p><code>User-Agent</code> is <code>DriveAssure-</code> followed by your partner name. <code>occurredAt</code> and the <code>t</code> in <code>X-Signature</code> are UTC; <code>completedAt</code> is the location's local time.</p>
+
+<h3 id="7-2-your-response">7.2 Your response</h3>
+
+<p>Any <code>2xx</code> (body ignored), returned <strong>quickly</strong>; process the event asynchronously.</p>
+
+<h3 id="7-3-verify-the-signature-required">7.3 Verify the signature (required)</h3>
+
+<ol>
+<li>Read <code>t</code> (Unix seconds) and <code>v1</code> from <code>X-Signature</code>.</li>
+<li>Reject the request if <code>t</code> is more than <strong>5 minutes</strong> from your current time.</li>
+<li>Compute <code>HMAC-SHA256(webhookSecret, t + "." + rawRequestBody)</code> as lowercase hex, using the <strong>raw</strong> body bytes as received.</li>
+<li>Compare with <code>v1</code> in constant time. Reject if different.</li>
+</ol>
+
+<pre><code class="language-js">const crypto = require("crypto");
+
+function verifySignature(rawBody, header, secret) {
+  const parts = Object.fromEntries(header.split(",").map(p =&gt; p.split("=")));
+  const t = Number(parts.t);
+  if (!t || Math.abs(Date.now() / 1000 - t) &gt; 300) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(parts.v1 || "", "hex");
+  return a.length === b.length &amp;&amp; crypto.timingSafeEqual(a, b);
+}</code></pre>
+
+<h3 id="7-4-retries-and-duplicates">7.4 Retries and duplicates</h3>
+
+<ul>
+<li>Without a <code>2xx</code>, the event is retried after about 30 seconds, 2 minutes, 10 minutes and 30 minutes.</li>
+<li>You may get the same event more than once: de-duplicate with <code>X-Event-Id</code>.</li>
+<li>If you miss events, <code>GET /orders/{orderId}</code> always returns the current state.</li>
+</ul>
+
+<h2 id="error-codes">8. Error codes</h2>
+
+<div class="da-table"><table>
+<thead><tr><th>Code</th><th>HTTP</th><th>Retry</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>INVALID_REQUEST</code></td><td>400</td><td>no</td><td>Validation failed. <code>reason</code>: customer (<code>ONE_CUSTOMER_IDENTIFIER</code>), bad <code>parentOrigin</code></td></tr>
+<tr><td><code>UNAUTHORIZED</code></td><td>401</td><td>no</td><td>Missing, invalid or expired token. Get a new token (Step 1)</td></tr>
+<tr><td><code>PARTNER_NOT_ENABLED</code></td><td>403</td><td>no</td><td>Your account or this channel (API / iFrame) is not enabled for you</td></tr>
+<tr><td><code>INSUFFICIENT_SCOPE</code></td><td>403</td><td>no</td><td>Token lacks the required scope</td></tr>
+<tr><td><code>MEMBERSHIP_INACTIVE</code></td><td>403</td><td>no</td><td><code>reason</code> <code>EXPIRED</code>, <code>CANCELLED</code> or <code>NOT_STARTED</code></td></tr>
+<tr><td><code>NOT_FOUND</code></td><td>404</td><td>no</td><td>API not available</td></tr>
+<tr><td><code>MEMBERSHIP_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown membership (or not yours)</td></tr>
+<tr><td><code>ORDER_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown order or reference (or not yours)</td></tr>
+<tr><td><code>RATE_LIMITED</code></td><td>429</td><td><strong>yes</strong></td><td>Over your limit; wait <code>Retry-After</code> seconds (section 5)</td></tr>
+<tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td><strong>yes</strong></td><td>Unexpected error</td></tr>
+<tr><td><code>SERVICE_UNAVAILABLE</code></td><td>503</td><td><strong>yes</strong></td><td>Temporary failure</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="testing-and-go-live">9. Testing and go-live</h2>
+
+<h3 id="test-in-staging">Test in staging</h3>
+
+<p>Use your <strong>staging</strong> credentials and the staging base URL. Staging bookings do not reach real car washes.</p>
+
+<ol>
+<li>Step 1 token with <code>carwash.session</code> and <code>carwash.read</code>.</li>
+<li>Step 2 for a test member; load the frame in your web page and in your app web view.</li>
+<li>A member with a free wash left and one with a percentage benefit: check the price and benefit in the frame.</li>
+<li>Book and pay with a test card; the order appears in history (Step 6) with <code>channel</code> <code>IFRAME</code> and on the statement as <code>IFRAME_ORDER</code>.</li>
+<li>Tap "Completed" in the frame; the webhook arrives, the signature is verified and duplicates are ignored.</li>
+<li>Receipt upload at an out-of-network location, for a test member whose plan allows it.</li>
+<li>Reusing a <code>frameUrl</code> fails; after 30 minutes your page receives <code>carwash.session.expired</code> and reloads the frame.</li>
+<li>Step 2 for an inactive membership → <code>403 MEMBERSHIP_INACTIVE</code>.</li>
+</ol>
+
+<h3 id="go-live-checklist">Go-live checklist</h3>
+
+<ul>
+<li>Client secret and tokens are used only on your backend and stored in a secrets manager.</li>
+<li>Token is cached and refreshed on expiry or <code>401</code>.</li>
+<li>Members are identified with <code>partnerMembershipId</code> only.</li>
+<li>A new session is started from your backend each time; <code>carwash.session.expired</code> is handled (web page and app web view).</li>
+<li>iFrame orders are never completed or cancelled through the API.</li>
+<li>Webhook signatures are verified and duplicate events are ignored.</li>
+<li>Errors are handled by <code>code</code>; <code>429</code> waits <code>Retry-After</code>; other retryable errors use backoff.</li>
+<li>Your code ignores unknown response / webhook fields.</li>
+<li>Customer consent to share contact data with Drive Assure is in place.</li>
+<li>Staging scenarios above passed.</li>
+<li>Production credentials received, production base URL configured, production webhook URL shared with Drive Assure.</li>
+</ul>
+
+<h2 id="faq">10. FAQ</h2>
+
+<p><strong>Do my customers need a Drive Assure account?</strong></p>
+
+<p>No. Members are identified by your <code>partnerMembershipId</code>. No sign-up or sign-in.</p>
+
+<p><strong>Who charges the customer?</strong></p>
+
+<p>The customer pays in the frame. Nothing is billed to you.</p>
+
+<p><strong>Can I cancel or complete an order through the API?</strong></p>
+
+<p>No. The customer paid Drive Assure in the frame, so Drive Assure support cancels and refunds iFrame orders. Do not call the Cancel or Mark completed APIs for them.</p>
+
+<p><strong>Does the customer get e-mails or SMS?</strong><br>Order and receipt messages are sent under your name and logo when they are switched on for your account. They never mention Drive Assure.</p>
+
+<p><strong>Where can I embed the iFrame?</strong></p>
+
+<p>Anywhere: desktop or mobile web pages and app web views. Nothing has to be registered with Drive Assure.</p>
+
+<p><strong>What happens if I exceed the rate limit?</strong></p>
+
+<p>You get <code>429 RATE_LIMITED</code> with <code>Retry-After</code>. Wait that many seconds and retry. Calls the frame makes don't count; only your own backend calls do.</p>
+
+<h2 id="support">11. Support</h2>
+
+<p>Contact your Drive Assure integration contact with the <code>X-Request-Id</code>, the <code>orderId</code>, the <code>partnerMembershipId</code>, and the time of the call (UTC). Never share your client secret or tokens with anyone, including Drive Assure support. Do not send customer phone numbers or e-mails in support tickets unless asked through a secure channel.</p>

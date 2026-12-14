@@ -1,0 +1,976 @@
+<p><strong>Version:</strong> 2.0</p>
+
+<p><strong>Audience:</strong> Partner engineering teams adding car wash booking for their <strong>members</strong> (customers with a Way benefits membership you enrolled with Way) to their own web or mobile applications, using the <strong>Partner API</strong> (your own screens and checkout).</p>
+
+<p>This page is the complete reference for this integration. It describes every call you make, in the order you make them, with a sample request and the response you get back.</p>
+
+<p>Way publishes one guide for each channel (Partner API or iFrame) and customer type (members or standalone customers). If you use more than one, read each guide; the calls are shared.</p>
+
+<h2 id="overview">1. Overview</h2>
+
+<p>The Partner Car Wash API lets your members find car washes, see their price and book a single wash, inside your application and under your brand. You build the screens and run the checkout. Way supplies the locations, prices, booking and wash code. Responses, errors, webhooks and customer e-mails / SMS never mention Way.</p>
+
+<h3 id="your-members">Your members</h3>
+
+<div class="wa-table"><table>
+<tbody>
+<tr><td>Who</td><td>Customers with a Way benefits membership you enrolled with Way</td></tr>
+<tr><td>How you identify them</td><td><code>partnerMembershipId</code></td></tr>
+<tr><td>Price</td><td>Member price: plan benefits (free washes, discounts, cashback) applied</td></tr>
+<tr><td>Receipt cashback (out-of-network locations)</td><td>When the member's plan allows it</td></tr>
+<tr><td>Order history call</td><td><code>GET /members/{partnerMembershipId}/orders</code></td></tr>
+<tr><td>Needs a Way account or sign-in</td><td>No</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="price-and-billing">Price and billing</h3>
+
+<p>Each package has a <code>memberPrice</code>:</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>discountAmount</code></td><td>Covered by the member's plan benefit (for example a free wash). <strong>Not billed to you.</strong></td></tr>
+<tr><td><code>billedAmount</code></td><td>Package price minus the covered amount, before tax. Report Order (Step 6) adds tax and returns the final <code>billedAmount</code> Way bills you.</td></tr>
+<tr><td><code>cashbackAmount</code></td><td>Cashback the member's plan gives on this wash. On Partner API bookings <strong>you</strong> give it to your member.</td></tr>
+</tbody>
+</table></div>
+
+<p>Way does not charge your customer for Partner API bookings and does not refund them. You charge your customer in your checkout and handle their refunds. Cancelled Partner API orders are credited on your monthly statement. Way bills you monthly.</p>
+
+<h2 id="before-you-start">2. Before you start</h2>
+
+<h3 id="what-way-provides">What Way provides</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Item</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Client ID and client secret</td><td>One pair for <strong>staging</strong> and one for <strong>production</strong>. Delivered through a secure channel.</td></tr>
+<tr><td>Access</td><td>Your account is enabled for the Partner API for members, with the scopes agreed with Way.</td></tr>
+<tr><td>Webhook signing secret</td><td>Used to verify webhooks (section 7).</td></tr>
+<tr><td>Test data (staging)</td><td>Test membership IDs.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="what-you-provide-to-way">What you provide to Way</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Item</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Membership IDs</td><td>The <code>partnerMembershipId</code> you used when enrolling each member.</td></tr>
+<tr><td>Consent</td><td>Your customers agree to their phone number (and e-mail, if sent) being shared with Way to fulfil and message about their car wash orders.</td></tr>
+<tr><td>Webhook URL</td><td>HTTPS endpoint on your server for order updates (recommended).</td></tr>
+<tr><td>Logo and support contact</td><td>Shown in customer e-mails / SMS sent under your name.</td></tr>
+<tr><td>Technical contact</td><td>E-mail of the engineer(s) responsible for the integration.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="environments">Environments</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Environment</th><th>Base URL</th></tr></thead>
+<tbody>
+<tr><td>Production</td><td><code>https://api.way.com/api/v1/partner/car-wash</code></td></tr>
+</tbody>
+</table></div>
+
+<p>The authentication endpoint is <code>https://api.way.com/api/v1/partner/authenticate</code>. All other paths on this page are relative to the base URL.</p>
+
+<p>Your staging base URL is sent to you with your staging credentials. The examples on this page use the production address; while you test, use the staging address in its place.</p>
+
+<h3 id="important-rule-call-the-api-only-from-your-backend">Important rule: call the API only from your backend</h3>
+
+<p>Your client secret and access tokens must <strong>never</strong> be placed in browser code, mobile apps, or anything that runs on your customer's device. Your app talks to <strong>your backend</strong>; your backend calls the API.</p>
+
+<pre><code class="language-text">Customer's device (your app)  →  Your backend  →  Partner Car Wash API</code></pre>
+
+<h2 id="identifying-the-member">3. Identifying the member: <code>partnerMembershipId</code></h2>
+
+<p>The ID you used when enrolling the member. Bookings and member pricing need an <strong>active</strong> membership (<code>403 MEMBERSHIP_INACTIVE</code> otherwise). Order reads, history, Mark completed and Cancel keep working after the membership ended.</p>
+
+<p>Send only <code>partnerMembershipId</code>. Never send a <code>customer</code> object for a member.</p>
+
+<h2 id="conventions-and-errors">4. Conventions and errors</h2>
+
+<div class="wa-table"><table>
+<thead><tr><th>Topic</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td>Format</td><td>JSON, UTF-8 (receipt upload is <code>multipart/form-data</code>).</td></tr>
+<tr><td>Auth header</td><td><code>Authorization: Bearer &lt;access_token&gt;</code> on every call except authenticate.</td></tr>
+<tr><td>Money</td><td>Decimal with 2 places, <code>currency</code> is <code>USD</code>.</td></tr>
+<tr><td>Order dates</td><td>ISO-8601 local date-time of the location, e.g. <code>2026-11-15T10:31:00</code>. Webhook <code>occurredAt</code> is UTC (<code>Z</code>).</td></tr>
+<tr><td>IDs</td><td><code>locationId</code>, <code>packageId</code>, <code>orderId</code>, <code>receiptId</code> are returned by the API. Use them exactly as returned.</td></tr>
+<tr><td>Your references</td><td><code>partnerOrderReference</code> / <code>partnerReceiptReference</code>: your own unique ID (max 100 characters). They make Report Order and receipt upload safe to retry.</td></tr>
+<tr><td>Request ID</td><td>Every response has an <code>X-Request-Id</code> header (also in error bodies). Include it when you contact support.</td></tr>
+<tr><td>New fields</td><td>Ignore fields you don't know. New optional fields may be added to responses and webhooks.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Error body.</strong> Successful responses return the resource directly. Errors always look like this:</p>
+
+<pre><code class="language-json">{
+  "error": {
+    "code": "PRICE_CHANGED",
+    "message": "Price has changed",
+    "reason": "24.99",
+    "retryable": false,
+    "requestId": "c1f0a2b4-7d2e-4c1a-9f3b-2a6c8e0d5b11"
+  }
+}</code></pre>
+
+<p>Always use <code>code</code> (not <code>message</code>) in your code. <code>reason</code> is present only when there is more detail. If <code>retryable</code> is <code>true</code>, retry later with backoff. All codes are listed in section 8.</p>
+
+<h2 id="rate-limits-and-other-limits">5. Rate limits and other limits</h2>
+
+<h3 id="request-rate-limit">Request rate limit</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Rule</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Limit</td><td><strong>120 requests per minute per partner</strong> (all your calls together, all endpoints). The same limit applies to every partner.</td></tr>
+<tr><td>Window</td><td>Fixed one-minute windows.</td></tr>
+<tr><td>Over the limit</td><td><code>429 RATE_LIMITED</code> with a <code>Retry-After</code> header (seconds until the next window). <code>retryable</code> is <code>true</code>.</td></tr>
+<tr><td>Authenticate</td><td><code>POST /api/v1/partner/authenticate</code> counts too. Cache your token (Step 1); never request one per call.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Example <code>429</code> response</strong></p>
+
+<pre><code class="language-http">HTTP/1.1 429 Too Many Requests
+Retry-After: 18
+X-Request-Id: 0b5c2d1e-…
+Content-Type: application/json
+
+{ "error": { "code": "RATE_LIMITED", "message": "Too many requests", "retryable": true, "requestId": "0b5c2d1e-…" } }</code></pre>
+
+<p><strong>How to stay within the limit</strong></p>
+
+<ul>
+<li>Cache the access token (Step 1) and reuse it.</li>
+<li>Debounce suggestions (Step 3): call after the customer stops typing (for example 300 ms) and only with 2+ characters.</li>
+<li>Use webhooks (section 7) instead of polling order status.</li>
+<li>On <code>429</code>, wait <code>Retry-After</code> seconds, then retry. For other retryable errors use exponential backoff (for example 1 s, 2 s, 4 s, max 3 tries).</li>
+<li>Need more than 120 / minute in production? Ask your Way integration contact before go-live.</li>
+</ul>
+
+<h3 id="other-limits">Other limits</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Limit</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Page size</td><td>Max 50 (default 20)</td></tr>
+<tr><td>Search radius</td><td>Max 100 miles (default 25)</td></tr>
+<tr><td>Suggestions query</td><td>2 to 100 characters; up to 6 results</td></tr>
+<tr><td>References</td><td>Max 100 characters</td></tr>
+<tr><td>Receipt files</td><td>1 to 5 per upload, 5 MB each, PDF / PNG / JPG / JPEG</td></tr>
+<tr><td>Access token</td><td>Valid 3600 seconds (<code>expires_in</code>)</td></tr>
+<tr><td>Webhook retries</td><td>About 30 s, 2 min, 10 min, 30 min after a failed delivery</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="partner-api-flow-step-by-step">6. Partner API flow, step by step</h2>
+
+<p>You run the screens and the checkout. Call the steps in this order:</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Step</th><th>Call</th><th>Scope</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>POST /api/v1/partner/authenticate</code></td><td>&mdash;</td><td>Get an access token</td></tr>
+<tr><td>2</td><td><code>GET /ping</code></td><td>read</td><td>Check your setup (once, at start-up or in a health check)</td></tr>
+<tr><td>3</td><td><code>GET /locations/suggestions</code></td><td>read</td><td>Search box suggestions while the customer types</td></tr>
+<tr><td>4</td><td><code>GET /locations</code></td><td>read</td><td>Car washes near a point</td></tr>
+<tr><td>5</td><td><code>GET /locations/{locationId}</code></td><td>read</td><td>Location details and packages with the price to show</td></tr>
+<tr><td>&mdash;</td><td><em>Your checkout</em></td><td>&mdash;</td><td>You charge your customer</td></tr>
+<tr><td>6</td><td><code>POST /orders</code></td><td>write</td><td><strong>Report Order</strong>: book the wash, get the wash code</td></tr>
+<tr><td>7</td><td><code>GET /orders/{orderId}</code></td><td>read</td><td>Order status and wash code</td></tr>
+<tr><td>8</td><td><code>GET /orders?…&amp;partnerOrderReference=</code></td><td>read</td><td>Find an order by your reference (after a timeout)</td></tr>
+<tr><td>9</td><td><code>GET /members/{partnerMembershipId}/orders</code></td><td>read</td><td>Order history</td></tr>
+<tr><td>10</td><td><code>POST /orders/{orderId}/complete</code></td><td>write</td><td>Mark completed (customer used the wash)</td></tr>
+<tr><td>11</td><td><code>POST /orders/{orderId}/cancel</code></td><td>write</td><td>Cancel an unused order</td></tr>
+<tr><td>12</td><td><code>POST /receipts</code></td><td>write</td><td>Receipt upload (out-of-network locations)</td></tr>
+<tr><td>13</td><td><code>GET /receipts/{receiptId}</code> · <code>GET /receipts?…</code></td><td>read</td><td>Receipt status</td></tr>
+<tr><td>14</td><td><code>GET /statements/{YYYY-MM}</code></td><td>read</td><td>Monthly statement</td></tr>
+</tbody>
+</table></div>
+
+<p>Order updates also arrive by <strong>webhook</strong> (section 7).</p>
+
+<h3 id="step-1-authenticate">Step 1: Authenticate (<code>POST /api/v1/partner/authenticate</code>)</h3>
+
+<p>The token identifies <strong>you</strong> (the partner), not the customer.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST https://api.way.com/api/v1/partner/authenticate
+Content-Type: application/json
+
+{
+  "grant_type": "client_credentials",
+  "client_id": "&lt;your client id&gt;",
+  "client_secret": "&lt;your client secret&gt;",
+  "scope": "carwash.read carwash.write"
+}</code></pre>
+
+<div class="wa-table"><table>
+<thead><tr><th>Scope</th><th>Allows</th></tr></thead>
+<tbody>
+<tr><td><code>carwash.read</code></td><td>Ping, locations, orders, history, receipt status, statements</td></tr>
+<tr><td><code>carwash.write</code></td><td>Report Order, Mark completed, Cancel, receipt upload</td></tr>
+</tbody>
+</table></div>
+
+<p>Request only the scopes you use. A call without the required scope returns <code>403 INSUFFICIENT_SCOPE</code>.</p>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "access_token": "eyJraWQiOi...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "carwash.read carwash.write"
+}</code></pre>
+
+<p><strong>Token rules</strong></p>
+
+<ul>
+<li><strong>Cache the token</strong> and reuse it for all calls and all customers until shortly before it expires. Do not request a token per call.</li>
+<li>There is no refresh token. When it expires, request a new one.</li>
+<li>On <code>401 UNAUTHORIZED</code>, get a new token and retry the call once.</li>
+<li>Never log the client secret or full tokens.</li>
+</ul>
+
+<p><strong>Errors:</strong> <code>401</code> (wrong client ID / secret), <code>400</code> (unknown scope).</p>
+
+<h3 id="step-2-check-setup">Step 2: Check setup (<code>GET /ping</code>)</h3>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /ping
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{ "status": "OK", "partner": "your-client-id", "channel": "API", "requestId": "5e0c9a7b-1f2d-4e3a-8b6c-7d9e0f1a2b3c" }</code></pre>
+
+<p><strong>Errors:</strong> <code>401 UNAUTHORIZED</code>, <code>403 INSUFFICIENT_SCOPE</code>, <code>403 PARTNER_NOT_ENABLED</code>.</p>
+
+<h3 id="step-3-location-suggestions">Step 3: Location suggestions (<code>GET /locations/suggestions</code>)</h3>
+
+<p>Car wash <strong>names</strong> matching what the customer types. No customer identifier is needed.</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Parameter</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>query</code></td><td>yes</td><td>2 to 100 characters</td></tr>
+<tr><td><code>lat</code>, <code>lng</code></td><td>no</td><td>Both or neither; ranks suggestions near the customer</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /locations/suggestions?query=los%20feliz&amp;lat=34.10&amp;lng=-118.27
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code> (up to 6)</p>
+
+<pre><code class="language-json">{
+  "suggestions": [
+    {
+      "locationId": "9166059",
+      "name": "Los Feliz Car Wash",
+      "address": { "line1": "3013 Los Feliz Blvd", "city": "Los Angeles", "state": "California", "zip": "90039" },
+      "location": { "lat": 34.1255904, "lng": -118.265466 }
+    }
+  ]
+}</code></pre>
+
+<p>Selecting a suggestion → go to Step 5 with its <code>locationId</code>.</p>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code> (query too short / long, only one of <code>lat</code> / <code>lng</code>).</p>
+
+<h3 id="step-4-search-locations">Step 4: Search locations (<code>GET /locations</code>)</h3>
+
+<div class="wa-table"><table>
+<thead><tr><th>Parameter</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>lat</code>, <code>lng</code></td><td>yes</td><td>Center point (the customer's position or a chosen place)</td></tr>
+<tr><td><code>radiusMiles</code></td><td>no</td><td>Default 25, max 100</td></tr>
+<tr><td><code>page</code>, <code>size</code></td><td>no</td><td>Default 1 / 20, <code>size</code> max 50</td></tr>
+<tr><td><code>partnerMembershipId</code></td><td>no</td><td>The member's ID. Adds <code>receiptUpload</code> (cashback offer) on out-of-network locations.</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /locations?lat=34.10&amp;lng=-118.27&amp;radiusMiles=10&amp;page=1&amp;size=20&amp;partnerMembershipId=M-100234
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "locations": [
+    {
+      "locationId": "9166059",
+      "name": "Los Feliz Car Wash",
+      "address": { "line1": "3013 Los Feliz Blvd", "city": "Los Angeles", "state": "California", "zip": "90039" },
+      "location": { "lat": 34.1255904, "lng": -118.265466 },
+      "distanceMiles": 5.4,
+      "network": "IN_NETWORK",
+      "bookable": true,
+      "startingPrice": { "amount": 22.99, "strikeOff": 23.99, "currency": "USD" },
+      "rating": { "average": 4.6, "count": 2000 },
+      "imageUrl": "https://…/images/carwash/9166059.jpg"
+    },
+    {
+      "locationId": "8132406",
+      "name": "Wave Wash",
+      "address": { "line1": "1200 Glendale Blvd", "city": "Los Angeles", "state": "California", "zip": "90026" },
+      "location": { "lat": 34.0812, "lng": -118.2601 },
+      "distanceMiles": 2.1,
+      "network": "OUT_OF_NETWORK",
+      "bookable": false,
+      "receiptUpload": { "available": true, "cashbackAmount": 3.00, "currency": "USD" }
+    }
+  ],
+  "paging": { "page": 1, "size": 20, "totalRecords": 2, "totalPages": 1 }
+}</code></pre>
+
+<p><code>startingPrice.amount</code> is the price to show; <code>startingPrice.strikeOff</code> is shown crossed out for comparison only. <code>IN_NETWORK</code> + <code>bookable: true</code> → can be booked (Step 5 → Step 6). <code>OUT_OF_NETWORK</code> → cannot be booked; the member pays the car wash directly and can claim cashback with a receipt (Step 12) when <code>receiptUpload.available</code> is <code>true</code>.</p>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code>, <code>404 MEMBERSHIP_NOT_FOUND</code>.</p>
+
+<h3 id="step-5-location-details-and-packages">Step 5: Location details and packages (<code>GET /locations/{locationId}</code>)</h3>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /locations/9166059?partnerMembershipId=M-100234
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "locationId": "9166059",
+  "name": "Los Feliz Car Wash",
+  "description": "Full-service car wash in Los Feliz.",
+  "address": { "line1": "3013 Los Feliz Blvd", "city": "Los Angeles", "state": "California", "zip": "90039" },
+  "location": { "lat": 34.1255904, "lng": -118.265466 },
+  "phone": "+13235550123",
+  "timeZone": "America/Los_Angeles",
+  "rating": { "average": 4.6, "count": 2000 },
+  "imageUrls": ["https://…/images/carwash/9166059.jpg"],
+  "openingHours": [
+    { "day": "MONDAY", "open": true, "hours": [ { "from": "08:00", "to": "18:00" } ] },
+    { "day": "SUNDAY", "open": false, "hours": [] }
+  ],
+  "network": "IN_NETWORK",
+  "bookable": true,
+  "packages": [
+    {
+      "packageId": "9360951",
+      "name": "Regular Wash",
+      "description": "Exterior wash and dry",
+      "features": ["Exterior wash", "Towel dry"],
+      "price": 22.99,
+      "strikeOffPrice": 23.99,
+      "currency": "USD",
+      "available": true,
+      "cancellationPolicy": "Unused washes can be cancelled before they expire.",
+      "memberPrice": { "benefitApplied": true, "discountAmount": 0.00, "billedAmount": 22.99, "cashbackAmount": 2.30 }
+    }
+  ],
+  "memberBenefit": {
+    "partnerMembershipId": "M-100234",
+    "membershipValidUntil": "2027-03-31T23:59:59",
+    "benefits": [
+      { "type": "PERCENTAGE", "appliedAs": "CASHBACK", "value": 10, "remaining": null, "maxAmountPerWash": 5.00, "appliesNext": true }
+    ]
+  },
+  "redemptionSteps": [ { "title": "Show your code", "detail": "Show the wash code at the pay station." } ]
+}</code></pre>
+
+<p><code>benefits[]</code>: <code>type</code> <code>FREE_WASH</code> or <code>PERCENTAGE</code>; <code>appliedAs</code> <code>DISCOUNT</code> (lowers <code>billedAmount</code>) or <code>CASHBACK</code>; <code>remaining</code> (<code>null</code> = unlimited); <code>appliesNext</code> marks the benefit the next booking uses. Show <code>memberPrice</code> per package and the benefit (for example "1 free wash left").</p>
+
+<p>Packages with <code>available: false</code> cannot be booked.</p>
+
+<p><code>strikeOffPrice</code> is a reference price to show crossed out. It is never charged or billed.</p>
+
+<p><strong>Then run your checkout:</strong> charge your member (<code>memberPrice.billedAmount</code> plus tax, or your own price). Keep the package <code>price</code> from this response: send it, not the <code>memberPrice</code> amount, as <code>expectedPrice</code> in Step 6.</p>
+
+<p><strong>Errors:</strong> <code>404 LOCATION_NOT_FOUND</code>, <code>404 MEMBERSHIP_NOT_FOUND</code>, <code>403 MEMBERSHIP_INACTIVE</code>.</p>
+
+<h3 id="step-6-report-order">Step 6: Report Order (<code>POST /orders</code>)</h3>
+
+<p>Call this <strong>after</strong> your checkout succeeded. It books the wash and returns the wash code.</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>partnerOrderReference</code></td><td>yes</td><td>Your unique ID for this order (max 100). The idempotency key.</td></tr>
+<tr><td><code>partnerMembershipId</code></td><td>yes</td><td>The member's ID (section 3). Do not also send <code>customer</code> (<code>400 INVALID_REQUEST</code>, <code>reason</code> <code>ONE_CUSTOMER_IDENTIFIER</code>).</td></tr>
+<tr><td><code>locationId</code>, <code>packageId</code></td><td>yes</td><td>From Step 5</td></tr>
+<tr><td><code>expectedPrice</code></td><td>yes</td><td>The package <code>price</code> from Step 5, not the <code>memberPrice</code> amount. If it changed: <code>409 PRICE_CHANGED</code>, <code>reason</code> = current price.</td></tr>
+<tr><td><code>vehicle</code></td><td>some locations</td><td><code>{ "licensePlate", "state" }</code>, required where the location needs the plate (<code>400 INVALID_REQUEST</code>, <code>reason</code> <code>LICENSE_PLATE_REQUIRED</code> / <code>LICENSE_STATE_REQUIRED</code>).</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST /orders
+Authorization: Bearer &lt;access_token&gt;
+Content-Type: application/json
+
+{
+  "partnerOrderReference": "ORD-10001",
+  "partnerMembershipId": "M-100234",
+  "locationId": "9166059",
+  "packageId": "9360951",
+  "expectedPrice": 22.99,
+  "vehicle": { "licensePlate": "BK4243K", "state": "CA" }
+}</code></pre>
+
+<p><strong>Response</strong> <code>201 Created</code> (new) or <code>200 OK</code> (same request sent again)</p>
+
+<pre><code class="language-json">{
+  "orderId": "OGI5767676",
+  "partnerOrderReference": "ORD-10001",
+  "partnerMembershipId": "M-100234",
+  "partnerCustomerId": null,
+  "customerType": "MEMBER",
+  "status": "CONFIRMED",
+  "channel": "API",
+  "locationId": "9166059",
+  "locationName": "Los Feliz Car Wash",
+  "packageId": "9360951",
+  "packageName": "Regular Wash",
+  "price": 22.99,
+  "tax": 1.80,
+  "discountAmount": 0.00,
+  "billedAmount": 24.79,
+  "cashbackAmount": 2.30,
+  "currency": "USD",
+  "orderedAt": "2026-11-15T10:31:00",
+  "validUntil": "2027-05-15T23:59:59",
+  "licensePlate": "BK4243K",
+  "washCode": { "type": "QR_CODE", "value": "OGI5767676", "image": "data:image/png;base64,iVBORw0..." }
+}</code></pre>
+
+<p>Show the customer the <strong>wash code</strong> (<code>washCode.image</code> or <code>washCode.value</code>; some locations return <code>imageUrl</code> or <code>backupCode</code>) and the location's <code>redemptionSteps</code> from Step 5.</p>
+
+<p><code>washCode.type</code> can be <code>QR_CODE</code>, <code>BARCODE</code>, <code>VOUCHER_IMAGE</code> or <code>COUPON_CODE</code>, depending on the car wash.</p>
+
+<p><strong>Retries (idempotency)</strong></p>
+
+<ul>
+<li>Same <code>partnerOrderReference</code> + same body → the same order (<code>200</code>). Nothing is booked twice.</li>
+<li>Same reference + different body → <code>409 IDEMPOTENCY_CONFLICT</code>.</li>
+<li><code>409 ORDER_IN_PROGRESS</code> → the same reference is being booked right now; retry shortly.</li>
+<li><strong>Timeout:</strong> first call Step 8; book again with the <strong>same</strong> reference only if it returns <code>404 ORDER_NOT_FOUND</code>.</li>
+</ul>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code> (<code>ONE_CUSTOMER_IDENTIFIER</code>, plate reasons), <code>403 MEMBERSHIP_INACTIVE</code>, <code>404 MEMBERSHIP_NOT_FOUND</code>, <code>404 LOCATION_NOT_FOUND</code>, <code>409 PACKAGE_UNAVAILABLE</code>, <code>409 PRICE_CHANGED</code>, <code>409 IDEMPOTENCY_CONFLICT</code>, <code>409 ORDER_IN_PROGRESS</code>, <code>429 RATE_LIMITED</code>, <code>503 SERVICE_UNAVAILABLE</code>.</p>
+
+<h3 id="step-7-order-status">Step 7: Order status (<code>GET /orders/{orderId}</code>)</h3>
+
+<p>Works for every order you created, through the API or the iFrame.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /orders/OGI5767676
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "orderId": "OGI5767676",
+  "partnerOrderReference": "ORD-10001",
+  "partnerMembershipId": "M-100234",
+  "partnerCustomerId": null,
+  "customerType": "MEMBER",
+  "status": "CONFIRMED",
+  "channel": "API",
+  "locationId": "9166059",
+  "locationName": "Los Feliz Car Wash",
+  "imageUrl": "https://…/images/carwash/9166059.jpg",
+  "address": { "line1": "3013 Los Feliz Blvd", "city": "Los Angeles", "state": "California", "zip": "90039" },
+  "location": { "lat": 34.1255904, "lng": -118.265466 },
+  "packageId": "9360951",
+  "packageName": "Regular Wash",
+  "price": 22.99,
+  "tax": 1.80,
+  "discountAmount": 0.00,
+  "billedAmount": 24.79,
+  "cashbackAmount": 2.30,
+  "currency": "USD",
+  "orderedAt": "2026-11-15T10:31:00",
+  "validUntil": "2027-05-15T23:59:59",
+  "licensePlate": "BK4243K",
+  "washCode": { "type": "QR_CODE", "value": "OGI5767676", "image": "data:image/png;base64,iVBORw0..." }
+}</code></pre>
+
+<div class="wa-table"><table>
+<thead><tr><th>Field</th><th>Values</th></tr></thead>
+<tbody>
+<tr><td><code>status</code></td><td><code>CONFIRMED</code> (booked, unused), <code>COMPLETED</code>, <code>CANCELLED</code>, <code>EXPIRED</code> (unused after <code>validUntil</code>)</td></tr>
+<tr><td><code>channel</code></td><td><code>API</code> (booked by you) or <code>IFRAME</code> (booked and paid in the frame)</td></tr>
+<tr><td><code>customerType</code></td><td><code>MEMBER</code> or <code>STANDALONE</code></td></tr>
+<tr><td><code>partnerMembershipId</code> / <code>partnerCustomerId</code></td><td>The one that identifies the customer; the other is <code>null</code></td></tr>
+<tr><td><code>completedAt</code> / <code>cancelledAt</code></td><td>Present once completed / cancelled</td></tr>
+<tr><td><code>locationName</code>, <code>imageUrl</code>, <code>address</code>, <code>location</code>, <code>userRating</code>, <code>licensePlate</code></td><td>Optional, when known</td></tr>
+</tbody>
+</table></div>
+
+<p>For iFrame orders <code>partnerOrderReference</code> is <code>null</code> and <code>billedAmount</code> is what the customer paid in the frame.</p>
+
+<p><strong>Errors:</strong> <code>404 ORDER_NOT_FOUND</code> (unknown, or not yours).</p>
+
+<h3 id="step-8-find-an-order-by-your-reference">Step 8: Find an order by your reference (<code>GET /orders?…&amp;partnerOrderReference=</code>)</h3>
+
+<p>Use it after a Report Order timeout or to look up an order by your own ID.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /orders?partnerMembershipId=M-100234&amp;partnerOrderReference=ORD-10001
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code>, the order, exactly as in Step 7.</p>
+
+<p><strong>Not booked:</strong> <code>404 ORDER_NOT_FOUND</code></p>
+
+<pre><code class="language-json">{ "error": { "code": "ORDER_NOT_FOUND", "message": "Order not found", "retryable": false, "requestId": "…" } }</code></pre>
+
+<p>→ safe to send Report Order again with the <strong>same</strong> reference.</p>
+
+<h3 id="step-9-order-history">Step 9: Order history (<code>GET /members/{partnerMembershipId}/orders</code>)</h3>
+
+<p><code>GET /members/{partnerMembershipId}/orders</code></p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Parameter</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>type</code></td><td><code>ALL</code> (default), <code>UPCOMING</code> (confirmed, still valid), <code>PAST</code> (completed, cancelled, expired)</td></tr>
+<tr><td><code>page</code>, <code>size</code></td><td>Default 1 / 20, <code>size</code> max 50</td></tr>
+</tbody>
+</table></div>
+
+<p>History contains the orders booked through you on <strong>both channels</strong> (API and iFrame), newest first. It has only that membership's orders. No orders → <code>"orders": []</code>.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /members/M-100234/orders?type=ALL&amp;page=1&amp;size=20
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "orders": [
+    {
+      "orderId": "OGI5767676",
+      "partnerOrderReference": "ORD-10001",
+      "partnerMembershipId": "M-100234",
+      "partnerCustomerId": null,
+      "customerType": "MEMBER",
+      "status": "CONFIRMED",
+      "channel": "API",
+      "locationId": "9166059",
+      "locationName": "Los Feliz Car Wash",
+      "packageName": "Regular Wash",
+      "price": 22.99,
+      "tax": 1.80,
+      "discountAmount": 0.00,
+      "billedAmount": 24.79,
+      "cashbackAmount": 2.30,
+      "currency": "USD",
+      "orderedAt": "2026-11-15T10:31:00",
+      "validUntil": "2027-05-15T23:59:59",
+      "washCode": { "type": "QR_CODE", "value": "OGI5767676" }
+    },
+    {
+      "orderId": "OGI5767301",
+      "partnerOrderReference": null,
+      "partnerMembershipId": "M-100234",
+      "partnerCustomerId": null,
+      "customerType": "MEMBER",
+      "status": "COMPLETED",
+      "channel": "IFRAME",
+      "locationId": "9166059",
+      "locationName": "Los Feliz Car Wash",
+      "packageName": "Regular Wash",
+      "price": 22.99,
+      "tax": 1.80,
+      "discountAmount": 22.99,
+      "billedAmount": 1.80,
+      "cashbackAmount": 0.00,
+      "currency": "USD",
+      "orderedAt": "2026-11-02T09:12:00",
+      "validUntil": "2027-05-02T23:59:59",
+      "completedAt": "2026-11-02T10:05:00"
+    }
+  ],
+  "paging": { "page": 1, "size": 20, "totalRecords": 2, "totalPages": 1 }
+}</code></pre>
+
+<p><strong>Errors:</strong> <code>404 MEMBERSHIP_NOT_FOUND</code>, <code>400 INVALID_REQUEST</code> (bad <code>type</code> / paging).</p>
+
+<h3 id="step-10-mark-completed">Step 10: Mark completed (<code>POST /orders/{orderId}/complete</code>)</h3>
+
+<p>The customer used the wash. No body. Calling it again returns the same order. Allowed after the membership ended.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST /orders/OGI5767676/complete
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code>, the order (as Step 7) with:</p>
+
+<pre><code class="language-json">{
+  "orderId": "OGI5767676",
+  "partnerMembershipId": "M-100234",
+  "partnerCustomerId": null,
+  "customerType": "MEMBER",
+  "status": "COMPLETED",
+  "channel": "API",
+  "completedAt": "2026-11-15T12:05:00",
+  "…": "other order fields as in Step 7"
+}</code></pre>
+
+<p>A webhook <code>carwash.order.completed</code> is also sent (section 7).</p>
+
+<p><strong>Errors:</strong> <code>404 ORDER_NOT_FOUND</code>, <code>409 ORDER_NOT_COMPLETABLE</code> (<code>reason</code> <code>CANCELLED</code> or <code>EXPIRED</code>).</p>
+
+<h3 id="step-11-cancel">Step 11: Cancel (<code>POST /orders/{orderId}/cancel</code>)</h3>
+
+<p>Cancels an unused, still-valid <strong>Partner API</strong> order. No body. Calling it again returns the same order.</p>
+
+<ul>
+<li>The order is credited on your monthly statement. You refund your customer.</li>
+<li>A free wash used by a member's order is <strong>not</strong> given back.</li>
+<li><strong>iFrame orders</strong> (channel <code>IFRAME</code>, paid to Way by the customer) must <strong>not</strong> be cancelled through the API, Way support cancels and refunds them. Contact your Way integration contact.</li>
+</ul>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">POST /orders/OGI5767676/cancel
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "orderId": "OGI5767676",
+  "partnerMembershipId": "M-100234",
+  "partnerCustomerId": null,
+  "customerType": "MEMBER",
+  "status": "CANCELLED",
+  "channel": "API",
+  "cancelledAt": "2026-11-15T13:10:00",
+  "…": "other order fields as in Step 7"
+}</code></pre>
+
+<p>A webhook <code>carwash.order.cancelled</code> is also sent (section 7).</p>
+
+<p><strong>Errors:</strong> <code>404 ORDER_NOT_FOUND</code>, <code>409 ORDER_NOT_CANCELLABLE</code> (<code>reason</code> <code>COMPLETED</code> or <code>EXPIRED</code>).</p>
+
+<h3 id="step-12-receipt-upload-for-out-of-network-locations">Step 12: Receipt upload for out-of-network locations (<code>POST /receipts</code>)</h3>
+
+<p>When a member washes at an <code>OUT_OF_NETWORK</code> location whose <code>receiptUpload.available</code> is <code>true</code> (Step 4), they pay the car wash and you upload the receipt. An approved receipt gives the member <code>receiptUpload.cashbackAmount</code>, on Partner API memberships <strong>you</strong> pay it to your member, and it is deducted from your monthly bill.</p>
+
+<p><code>multipart/form-data</code> fields:</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>partnerReceiptReference</code></td><td>yes</td><td>Your unique ID (max 100); makes the upload safe to retry</td></tr>
+<tr><td><code>partnerMembershipId</code></td><td>yes</td><td>Active membership</td></tr>
+<tr><td><code>locationId</code></td><td>yes</td><td>The out-of-network location</td></tr>
+<tr><td><code>files</code></td><td>yes</td><td>1 to 5 files, PDF, PNG, JPG or JPEG, max 5 MB each</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-bash">curl -X POST "https://api.way.com/api/v1/partner/car-wash/receipts" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F partnerReceiptReference=REC-1001 \
+  -F partnerMembershipId=M-100234 \
+  -F locationId=8132406 \
+  -F files=@receipt.jpg</code></pre>
+
+<p><strong>Response</strong> <code>201 Created</code> (or <code>200 OK</code> for the same upload again)</p>
+
+<pre><code class="language-json">{
+  "receiptId": "RCPT-48213",
+  "partnerReceiptReference": "REC-1001",
+  "partnerMembershipId": "M-100234",
+  "locationId": "8132406",
+  "status": "PENDING",
+  "cashbackAmount": 3.00,
+  "currency": "USD",
+  "channel": "API",
+  "submittedAt": "2026-11-15T11:02:00"
+}</code></pre>
+
+<p><strong>Errors:</strong> <code>403 RECEIPT_UPLOAD_NOT_ENABLED</code> (the member's plan has no receipt cashback), <code>409 LOCATION_NOT_ELIGIBLE</code> (in-network location), <code>409 IDEMPOTENCY_CONFLICT</code>, <code>409 RECEIPT_IN_PROGRESS</code> (retryable), <code>400 INVALID_REQUEST</code> (<code>NO_FILES</code>, <code>TOO_MANY_FILES</code>, <code>EMPTY_FILE</code>, <code>FILE_TOO_LARGE</code>, <code>UNSUPPORTED_FILE_TYPE</code>).</p>
+
+<h3 id="step-13-receipt-status-or-by-your-reference">Step 13: Receipt status (<code>GET /receipts/{receiptId}</code> or by your reference)</h3>
+
+<p>Reviews are done by Way's team; poll at most every few hours.</p>
+
+<p><strong>Request (by ID)</strong></p>
+
+<pre><code class="language-http">GET /receipts/RCPT-48213
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Request (by your reference)</strong></p>
+
+<pre><code class="language-http">GET /receipts?partnerMembershipId=M-100234&amp;partnerReceiptReference=REC-1001
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "receiptId": "RCPT-48213",
+  "partnerReceiptReference": "REC-1001",
+  "partnerMembershipId": "M-100234",
+  "locationId": "8132406",
+  "status": "APPROVED",
+  "cashbackAmount": 3.00,
+  "currency": "USD",
+  "channel": "API",
+  "submittedAt": "2026-11-15T11:02:00",
+  "reviewedAt": "2026-11-16T09:40:00"
+}</code></pre>
+
+<p><code>status</code>: <code>PENDING</code> → <code>APPROVED</code> (<code>reviewedAt</code>) or <code>REJECTED</code> (<code>reviewedAt</code>, <code>rejectionReason</code>, for example "Receipt date is not readable."). A rejected receipt can be uploaded again with a <strong>new</strong> <code>partnerReceiptReference</code>.</p>
+
+<p><strong>Errors:</strong> <code>404 RECEIPT_NOT_FOUND</code>.</p>
+
+<h3 id="step-14-monthly-statement">Step 14: Monthly statement (<code>GET /statements/{YYYY-MM}</code>)</h3>
+
+<p>One statement for your account. Every field is always present; totals for a channel you don't use are 0.</p>
+
+<p><strong>Request</strong></p>
+
+<pre><code class="language-http">GET /statements/2026-11
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+
+<p><strong>Response</strong> <code>200 OK</code></p>
+
+<pre><code class="language-json">{
+  "partner": "your-client-id",
+  "month": "2026-11",
+  "periodStart": "2026-11-01",
+  "periodEnd": "2026-11-30",
+  "complete": false,
+  "lines": [
+    { "type": "API_ORDER", "orderId": "OGI5767676", "partnerReference": "ORD-10001",
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "API", "date": "2026-11-15", "status": "CANCELLED",
+      "price": 22.99, "tax": 1.80, "coveredByPlan": 0.00, "amount": 24.79 },
+    { "type": "API_CANCELLATION", "orderId": "OGI5767676", "partnerReference": "ORD-10001",
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "API", "date": "2026-11-15", "status": "CANCELLED", "amount": -24.79 },
+    { "type": "API_ORDER", "orderId": "OGI5767680", "partnerReference": "ORD-10002",
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "API", "date": "2026-11-18", "status": "COMPLETED",
+      "price": 22.99, "tax": 1.80, "coveredByPlan": 0.00, "amount": 24.79 },
+    { "type": "RECEIPT_CASHBACK", "receiptId": "RCPT-48213", "partnerReference": "REC-1001",
+      "customerType": "MEMBER", "partnerMembershipId": "M-100234", "partnerCustomerId": null,
+      "channel": "API", "date": "2026-11-16", "status": "APPROVED", "amount": -3.00 }
+  ],
+  "totals": { "apiOrders": 2, "apiOrderAmount": 49.58, "apiCancellations": 1, "apiCreditAmount": 24.79,
+              "receipts": 1, "receiptCashbackAmount": 3.00, "amountDue": 21.79,
+              "iframeOrders": 0, "iframePaidByCustomers": 0.00, "currency": "USD" }
+}</code></pre>
+
+<div class="wa-table"><table>
+<thead><tr><th>Line <code>type</code></th><th>Meaning</th><th><code>amount</code></th></tr></thead>
+<tbody>
+<tr><td><code>API_ORDER</code></td><td>Partner API order booked in the month</td><td>Billed: price + tax − amount covered by the member's plan (<code>coveredByPlan</code>)</td></tr>
+<tr><td><code>API_CANCELLATION</code></td><td>Partner API order cancelled in the month</td><td>Credit (negative)</td></tr>
+<tr><td><code>RECEIPT_CASHBACK</code></td><td>Member receipt approved in the month (Partner API)</td><td>Deducted (negative)</td></tr>
+<tr><td><code>IFRAME_ORDER</code></td><td>iFrame order, if you also use the iFrame (paid by the customer in the frame)</td><td>Information only, not billed</td></tr>
+</tbody>
+</table></div>
+
+<p><code>amountDue</code> = API orders − API cancellations − approved receipt cashback. <code>complete</code> is <code>false</code> for the current month (lines can still change). Future months → <code>400 INVALID_REQUEST</code>. Receipts uploaded inside the iFrame are paid by Way and do not appear on your statement.</p>
+
+<p><strong>Errors:</strong> <code>400 INVALID_REQUEST</code> (bad or future month).</p>
+
+<h2 id="webhooks">7. Webhooks</h2>
+
+<p>Way sends a <code>POST</code> to your webhook URL when an order is completed or cancelled, through the API or the frame. Webhooks are not sent for changes made by Way customer support; read the order (Step 7) to see those.</p>
+
+<div class="wa-table"><table>
+<thead><tr><th>event</th><th>Sent when</th></tr></thead>
+<tbody>
+<tr><td><code>carwash.order.completed</code></td><td>An order was marked completed</td></tr>
+<tr><td><code>carwash.order.cancelled</code></td><td>An order was cancelled</td></tr>
+</tbody>
+</table></div>
+
+<p><strong>Setup:</strong> webhooks are sent only to an <code>https</code> URL. Give Way your URL at onboarding; Way gives you the signing secret over a secure channel.</p>
+
+<h3 id="7-1-request-from-way-to-you">7.1 Request (from Way to you)</h3>
+
+<pre><code class="language-http">POST {your webhook URL}
+Content-Type: application/json
+User-Agent: WayPlus-PartnerName
+X-Event-Id: 6b1f0c1e-2c55-4c7f-9d0b-6a9f3a2b1e77
+X-Signature: t=1794773100,v1=5f2b9c…</code></pre>
+
+<pre><code class="language-json">{
+  "event": "carwash.order.completed",
+  "eventId": "6b1f0c1e-2c55-4c7f-9d0b-6a9f3a2b1e77",
+  "occurredAt": "2026-11-15T20:05:00Z",
+  "order": {
+    "orderId": "OGI5767676",
+    "partnerOrderReference": "ORD-10001",
+    "partnerMembershipId": "M-100234",
+    "partnerCustomerId": null,
+    "customerType": "MEMBER",
+    "status": "COMPLETED",
+    "channel": "API",
+    "completedAt": "2026-11-15T12:05:00"
+  }
+}</code></pre>
+
+<p><code>User-Agent</code> is <code>WayPlus-</code> followed by your partner name. <code>occurredAt</code> and the <code>t</code> in <code>X-Signature</code> are UTC; <code>completedAt</code> is the location's local time. For orders booked in the iFrame, <code>channel</code> is <code>IFRAME</code> and <code>partnerOrderReference</code> is <code>null</code>.</p>
+
+<h3 id="7-2-your-response">7.2 Your response</h3>
+
+<p>Any <code>2xx</code> (body ignored), returned <strong>quickly</strong>; process the event asynchronously.</p>
+
+<h3 id="7-3-verify-the-signature-required">7.3 Verify the signature (required)</h3>
+
+<ol>
+<li>Read <code>t</code> (Unix seconds) and <code>v1</code> from <code>X-Signature</code>.</li>
+<li>Reject the request if <code>t</code> is more than <strong>5 minutes</strong> from your current time.</li>
+<li>Compute <code>HMAC-SHA256(webhookSecret, t + "." + rawRequestBody)</code> as lowercase hex, using the <strong>raw</strong> body bytes as received.</li>
+<li>Compare with <code>v1</code> in constant time. Reject if different.</li>
+</ol>
+
+<pre><code class="language-js">const crypto = require("crypto");
+
+function verifySignature(rawBody, header, secret) {
+  const parts = Object.fromEntries(header.split(",").map(p =&gt; p.split("=")));
+  const t = Number(parts.t);
+  if (!t || Math.abs(Date.now() / 1000 - t) &gt; 300) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(parts.v1 || "", "hex");
+  return a.length === b.length &amp;&amp; crypto.timingSafeEqual(a, b);
+}</code></pre>
+
+<h3 id="7-4-retries-and-duplicates">7.4 Retries and duplicates</h3>
+
+<ul>
+<li>Without a <code>2xx</code>, the event is retried after about 30 seconds, 2 minutes, 10 minutes and 30 minutes.</li>
+<li>You may get the same event more than once: de-duplicate with <code>X-Event-Id</code>.</li>
+<li>If you miss events, <code>GET /orders/{orderId}</code> always returns the current state.</li>
+</ul>
+
+<h2 id="error-codes">8. Error codes</h2>
+
+<div class="wa-table"><table>
+<thead><tr><th>Code</th><th>HTTP</th><th>Retry</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>INVALID_REQUEST</code></td><td>400</td><td>no</td><td>Validation failed. <code>reason</code>: plates (<code>LICENSE_PLATE_REQUIRED</code>, <code>LICENSE_STATE_REQUIRED</code>), receipt files (<code>NO_FILES</code>, <code>TOO_MANY_FILES</code>, <code>EMPTY_FILE</code>, <code>FILE_TOO_LARGE</code>, <code>UNSUPPORTED_FILE_TYPE</code>), customer (<code>ONE_CUSTOMER_IDENTIFIER</code>)</td></tr>
+<tr><td><code>UNAUTHORIZED</code></td><td>401</td><td>no</td><td>Missing, invalid or expired token. Get a new token (Step 1)</td></tr>
+<tr><td><code>PARTNER_NOT_ENABLED</code></td><td>403</td><td>no</td><td>Your account or this channel (API / iFrame) is not enabled for you</td></tr>
+<tr><td><code>INSUFFICIENT_SCOPE</code></td><td>403</td><td>no</td><td>Token lacks the required scope</td></tr>
+<tr><td><code>MEMBERSHIP_INACTIVE</code></td><td>403</td><td>no</td><td><code>reason</code> <code>EXPIRED</code>, <code>CANCELLED</code> or <code>NOT_STARTED</code></td></tr>
+<tr><td><code>RECEIPT_UPLOAD_NOT_ENABLED</code></td><td>403</td><td>no</td><td>The member's plan has no receipt cashback</td></tr>
+<tr><td><code>NOT_FOUND</code></td><td>404</td><td>no</td><td>API not available</td></tr>
+<tr><td><code>LOCATION_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown location</td></tr>
+<tr><td><code>MEMBERSHIP_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown membership (or not yours)</td></tr>
+<tr><td><code>ORDER_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown order or reference (or not yours)</td></tr>
+<tr><td><code>RECEIPT_NOT_FOUND</code></td><td>404</td><td>no</td><td>Unknown receipt or reference (or not yours)</td></tr>
+<tr><td><code>PACKAGE_UNAVAILABLE</code></td><td>409</td><td>no</td><td>Package not at this location, not a single wash, inactive or sold out</td></tr>
+<tr><td><code>PRICE_CHANGED</code></td><td>409</td><td>no</td><td><code>expectedPrice</code> differs; <code>reason</code> = current price. Show the new price and confirm with the customer</td></tr>
+<tr><td><code>IDEMPOTENCY_CONFLICT</code></td><td>409</td><td>no</td><td>Same reference, different request</td></tr>
+<tr><td><code>ORDER_IN_PROGRESS</code></td><td>409</td><td><strong>yes</strong></td><td>Same order reference being booked right now</td></tr>
+<tr><td><code>RECEIPT_IN_PROGRESS</code></td><td>409</td><td><strong>yes</strong></td><td>Same receipt reference being uploaded right now</td></tr>
+<tr><td><code>LOCATION_NOT_ELIGIBLE</code></td><td>409</td><td>no</td><td>Receipt for a location that is not out-of-network</td></tr>
+<tr><td><code>ORDER_NOT_COMPLETABLE</code></td><td>409</td><td>no</td><td>Order cancelled or expired (<code>reason</code> = status)</td></tr>
+<tr><td><code>ORDER_NOT_CANCELLABLE</code></td><td>409</td><td>no</td><td>Order completed or expired (<code>reason</code> = status)</td></tr>
+<tr><td><code>RATE_LIMITED</code></td><td>429</td><td><strong>yes</strong></td><td>Over your limit; wait <code>Retry-After</code> seconds (section 5)</td></tr>
+<tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td><strong>yes</strong></td><td>Unexpected error</td></tr>
+<tr><td><code>SERVICE_UNAVAILABLE</code></td><td>503</td><td><strong>yes</strong></td><td>Temporary failure. After a Report Order timeout, check by reference (Step 8) before retrying</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="testing-and-go-live">9. Testing and go-live</h2>
+
+<h3 id="test-in-staging">Test in staging</h3>
+
+<p>Use your <strong>staging</strong> credentials and the staging base URL. Staging bookings do not reach real car washes.</p>
+
+<ol>
+<li>Step 1 token, Step 2 ping; handle <code>401</code> by getting a new token.</li>
+<li>Steps 3 and 4: suggestions and search with <code>partnerMembershipId</code>.</li>
+<li>Step 5 details: a member with a free wash left and one with a percentage benefit; check <code>memberPrice</code>.</li>
+<li>Step 6 Report Order; same reference again (<code>200</code>); same reference, different body (<code>409 IDEMPOTENCY_CONFLICT</code>); old <code>expectedPrice</code> (<code>409 PRICE_CHANGED</code>).</li>
+<li>Steps 7 to 9: status, find by reference, history (<code>ALL</code>, <code>UPCOMING</code>, <code>PAST</code>).</li>
+<li>Step 10 Mark completed; Step 11 cancel another order; complete a cancelled order (<code>409 ORDER_NOT_COMPLETABLE</code>).</li>
+<li>Steps 12 and 13: receipt upload at an out-of-network location, upload again (<code>200</code>), status until reviewed.</li>
+<li>Webhooks received, signature verified, duplicates ignored.</li>
+<li>Step 14 statement for the current month.</li>
+<li>Hit the rate limit once on purpose and check your code waits <code>Retry-After</code>.</li>
+</ol>
+
+<h3 id="go-live-checklist">Go-live checklist</h3>
+
+<ul>
+<li>Client secret and tokens are used only on your backend and stored in a secrets manager.</li>
+<li>Token is cached and refreshed on expiry or <code>401</code>.</li>
+<li>Members are identified with <code>partnerMembershipId</code> only.</li>
+<li>Prices shown come from <code>memberPrice</code>; Report Order sends the package <code>price</code> (not the <code>memberPrice</code> amount) as <code>expectedPrice</code>.</li>
+<li>Every Report Order and receipt upload has a unique reference; retries reuse it; timeouts are checked by reference first.</li>
+<li>Wash code and redemption steps are shown to the customer.</li>
+<li>Completed / cancelled orders are reflected from your calls and from webhooks.</li>
+<li>Webhook signatures are verified and duplicate events are ignored.</li>
+<li>Errors are handled by <code>code</code>; <code>429</code> waits <code>Retry-After</code>; other retryable errors use backoff.</li>
+<li>Your code ignores unknown response / webhook fields.</li>
+<li>Customer consent to share contact data with Way is in place.</li>
+<li>Staging scenarios above passed.</li>
+<li>Production credentials received, production base URL configured, production webhook URL shared with Way.</li>
+</ul>
+
+<h2 id="faq">10. FAQ</h2>
+
+<p><strong>Do my customers need a Way account?</strong></p>
+
+<p>No. Members are identified by your <code>partnerMembershipId</code>. No sign-up or sign-in.</p>
+
+<p><strong>Who charges the customer?</strong></p>
+
+<p>You, in your checkout. Way bills you monthly.</p>
+
+<p><strong>What price do I show?</strong></p>
+
+<p>Each package's <code>memberPrice</code>. Report Order still takes the package <code>price</code> as <code>expectedPrice</code>.</p>
+
+<p><strong>What if Report Order times out?</strong></p>
+
+<p>Call Step 8 with your reference. If the order exists, use it. If <code>404</code>, send Report Order again with the same reference.</p>
+
+<p><strong>Can a member get a free wash back after cancelling?</strong></p>
+
+<p>No. A cancelled order does not restore a used free wash.</p>
+
+<p><strong>Can I cancel an iFrame order through the API?</strong></p>
+
+<p>No. The customer paid Way, so iFrame orders are cancelled and refunded by Way support.</p>
+
+<p><strong>Does the customer get e-mails or SMS?</strong><br>Order and receipt messages are sent under your name and logo when they are switched on for your account. They never mention Way.</p>
+
+<p><strong>Can I call the API from my mobile app or website?</strong></p>
+
+<p>No. Only from your backend. For an in-app experience without your own checkout, use the iFrame.</p>
+
+<p><strong>What happens if I exceed the rate limit?</strong></p>
+
+<p>You get <code>429 RATE_LIMITED</code> with <code>Retry-After</code>. Wait that many seconds and retry. Ask Way before go-live if you need more than 120 requests per minute.</p>
+
+<h2 id="support">11. Support</h2>
+
+<p>Contact your Way integration contact with the <code>X-Request-Id</code>, your <code>partnerOrderReference</code> / <code>partnerReceiptReference</code> or <code>orderId</code> / <code>receiptId</code>, the <code>partnerMembershipId</code>, and the time of the call (UTC). Never share your client secret or tokens with anyone, including Way support. Do not send customer phone numbers or e-mails in support tickets unless asked through a secure channel.</p>

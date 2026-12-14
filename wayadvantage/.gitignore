@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Node (if tooling is ever added)
+node_modules/
+
+# Build output / temp
+*.tmp
+
+# WordPress runtime state - never committed; created per-environment
+wp-content/uploads/
+wp-content/upgrade/
+wp-content/cache/

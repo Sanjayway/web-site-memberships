@@ -1,0 +1,15 @@
+# local run: cp .env.example .env, fill in the real DB_* values, then
+# docker compose up --build  ->  http://localhost:8080
+# Connects to an external MySQL database (DB_HOST/DB_NAME/DB_USER/DB_PASSWORD, via .env —
+# gitignored, never commit real credentials) instead of running one in-container. The
+# entrypoint waits for it to be reachable, activates the theme, and hands off to Apache.
+# Wait for the healthcheck before hitting the site; no manual wp-admin steps needed.
+services:
+  wordpress:
+    build: .
+    ports:
+      - "8080:80"
+    env_file:
+      - .env
+    environment:
+      SITE_URL: http://localhost:8080

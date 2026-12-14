@@ -1,0 +1,287 @@
+/*
+Theme Name: Drive Assure
+Theme URI: https://driveassure.com
+Author: Drive Assure
+Description: Marketing theme for Drive Assure — roadside replacement and member benefits for VSC providers, warranty groups and franchise dealers. Static-first: all layout is inline-styled, no build step, no framework.
+Version: 1.1.4
+Requires at least: 6.0
+Tested up to: 6.6
+Requires PHP: 8.0
+License: Proprietary
+Text Domain: drive-assure
+*/
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: #1D1738;
+  background: #FFFFFF;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: #613DE9; text-decoration: none; }
+a:hover { color: #4526C4; text-decoration: none; }
+
+img { max-width: 100%; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* WordPress admin bar must not cover the sticky nav */
+body.admin-bar [style*="position: sticky"] { top: 32px; }
+@media screen and (max-width: 782px) {
+  body.admin-bar [style*="position: sticky"] { top: 46px; }
+}
+
+.screen-reader-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px); white-space: nowrap;
+}
+
+/* ---- interaction states (generated from the design source) ---- */
+.da-x1:hover{background: #4526C4; color: #FFFFFF}
+.da-x2:hover{background: #9179F2; color: #FFFFFF}
+.da-x3:hover{background: rgba(255,255,255,0.08); color: #FFFFFF}
+.da-x4:hover{box-shadow: 0px 4px 8px -2px rgba(16,24,40,0.10), 0px 2px 4px -2px rgba(16,24,40,0.06); transform: translateY(-2px)}
+.da-x5:hover{box-shadow: 0px 4px 8px -2px rgba(16,24,40,0.10), 0px 2px 4px -2px rgba(16,24,40,0.06); transform: translateY(-2px)}
+.da-x6:hover{box-shadow: 0px 4px 8px -2px rgba(16,24,40,0.10), 0px 2px 4px -2px rgba(16,24,40,0.06); transform: translateY(-2px)}
+.da-x7:hover{box-shadow: 0px 4px 8px -2px rgba(16,24,40,0.10), 0px 2px 4px -2px rgba(16,24,40,0.06); transform: translateY(-2px)}
+.da-x8:hover{background: #1D1738; color: #FFFFFF}
+.da-x9:hover{background: #9179F2; color: #FFFFFF}
+.da-x10:hover{color: #FFFFFF}
+.da-x11:hover{color: #FFFFFF}
+.da-x12:hover{color: #FFFFFF}
+.da-x13:hover{color: #FFFFFF}
+.da-x14:hover{color: #FFFFFF}
+.da-x15:hover{color: #FFFFFF}
+.da-x16:hover{color: #FFFFFF}
+.da-x17:hover{color: #FFFFFF}
+.da-x18:hover{color: #FFFFFF}
+.da-x19:hover{color: #FFFFFF}
+.da-x20:hover{color: #FFFFFF}
+.da-x21:hover{color: #FFFFFF}
+.da-x22:hover{color: #FFFFFF}
+.da-x23:hover{color: #FFFFFF}
+.da-x24:hover{color: #FFFFFF}
+.da-x25:hover{color: #FFFFFF}
+.da-x26:hover{color: #FFFFFF}
+.da-x27:hover{color: #FFFFFF}
+.da-x28:hover{color: #FFFFFF}
+.da-x29:hover{color: #FFFFFF}
+.da-x30:hover{color: #FFFFFF}
+.da-x31:hover{color: #FFFFFF}
+.da-x32:hover{color: #FFFFFF}
+.da-x33:hover{color: #FFFFFF}
+.da-x34:hover{color: #FFFFFF}
+.da-x35:hover{color: #FFFFFF}
+.da-x36:hover{color: #FFFFFF}
+.da-x37:hover{color: #FFFFFF}
+.da-x38:hover{color: #FFFFFF}
+.da-x39:hover{color: #FFFFFF}
+.da-x40:hover{color: #FFFFFF}
+.da-x41:hover{background: #4526C4; color: #FFFFFF}
+.da-x42:hover{background: rgba(255,255,255,0.08); color: #FFFFFF}
+.da-x43:hover{background: rgba(255,255,255,0.08); color: #FFFFFF}
+.da-x44:hover{background: rgba(255,255,255,0.08); color: #FFFFFF}
+.da-x45:hover{background: rgba(255,255,255,0.08); color: #FFFFFF}
+.da-x46:hover{background: #4526C4; color: #FFFFFF}
+.da-x47:hover{color: #FFFFFF}
+.da-x48:hover{color: #FFFFFF}
+.da-x49:hover{color: #FFFFFF}
+.da-x50:hover{color: #FFFFFF}
+.da-x51:hover{color: #FFFFFF}
+.da-x52:hover{background: #4526C4; color: #FFFFFF}
+.da-x53:hover{background: #4526C4; color: #FFFFFF}
+.da-x54:hover{color: #FFFFFF}
+.da-x55:hover{color: #FFFFFF}
+.da-x56:hover{color: #FFFFFF}
+.da-x57:hover{color: #FFFFFF}
+.da-x58:hover{color: #FFFFFF}
+.da-x59:hover{background: #4526C4; color: #FFFFFF}
+.da-x60:hover{background: #9179F2; color: #FFFFFF}
+.da-x61:hover{color: #FFFFFF}
+.da-x62:hover{color: #FFFFFF}
+.da-x63:hover{color: #FFFFFF}
+.da-x64:hover{color: #FFFFFF}
+.da-x65:hover{color: #FFFFFF}
+
+/* ---- Trust & Legal (page-legal.php) ----------------------------------------
+   The template owns the layout and the copy is edited in wp-admin, so this page
+   cannot use the inline-style convention the other templates follow: blocks
+   produced by the editor carry classes, not style attributes. Values below are
+   the ones that were inline in the template before the page became editable. */
+
+.da-legal-hero { background: radial-gradient(120% 90% at 78% 0%, #2A1E63 0%, #16112E 58%); color: #FFFFFF; }
+.da-legal-hero-inner { max-width: 1200px; margin: 0 auto; padding: 72px 32px 64px; }
+.da-legal-hero .da-eyebrow { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #9179F2; font-weight: 600; margin: 0 0 20px; }
+.da-legal-hero h1 { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 48px; line-height: 1.1; letter-spacing: -0.02em; color: #FFFFFF; margin: 0; max-width: 780px; }
+.da-legal-hero .da-lede { font-size: 18px; line-height: 1.6; color: #BFB8E0; margin: 20px 0 0; max-width: 680px; }
+.da-legal-hero .wp-block-buttons { margin: 32px 0 0; }
+.da-legal-hero .wp-block-button__link {
+  display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 26px;
+  background: #613DE9; color: #FFFFFF; border: 0; border-radius: 8px;
+  font-size: 15px; font-weight: 600; line-height: 1; text-decoration: none;
+  transition: background 120ms ease-out;
+}
+.da-legal-hero .wp-block-button__link:hover { background: #9179F2; color: #FFFFFF; }
+/* Stands in for the inline arrow SVG a button block cannot hold. */
+.da-legal-hero .wp-block-button__link::after {
+  content: ""; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor;
+  -webkit-mask: var(--da-arrow-out) center / contain no-repeat;
+          mask: var(--da-arrow-out) center / contain no-repeat;
+}
+
+.da-legal-layout {
+  max-width: 1200px; margin: 0 auto; padding: 72px 32px 96px;
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 72px; align-items: start;
+}
+.da-legal-layout:not(:has(.da-legal-nav)) { grid-template-columns: minmax(0, 1fr); }
+
+.da-legal-nav { position: sticky; top: 104px; display: flex; flex-direction: column; gap: 12px; }
+.da-legal-nav-label { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: #A8A4B0; font-weight: 600; margin-bottom: 4px; }
+.da-legal-nav a { font-size: 14px; font-weight: 500; line-height: 1.4; color: #56525F; }
+
+.da-legal-main { max-width: 760px; }
+.da-legal-main > *:last-child { margin-bottom: 0; }
+
+/* Each H2 carries the section rule the wrapper divs used to draw. */
+.da-legal-main h2 {
+  font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 30px;
+  letter-spacing: -0.02em; color: #16112E;
+  margin: 64px 0 20px; padding-top: 56px; border-top: 1px solid #E7E5EE;
+  scroll-margin-top: 96px;
+}
+.da-legal-main > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.da-legal-main h2:has(+ .da-meta) { margin-bottom: 8px; }
+
+.da-legal-main p { font-size: 16px; line-height: 1.75; color: #56525F; margin: 0 0 16px; }
+.da-legal-main .da-meta { font-size: 13px; color: #A8A4B0; margin: 0 0 20px; }
+.da-legal-main p:has(+ .da-cards), .da-legal-main p:has(+ .da-table) { margin-bottom: 28px; }
+.da-legal-main .da-note { margin: 24px 0 0; font-size: 15px; line-height: 1.7; }
+
+.da-legal-main .da-cards { gap: 20px; margin: 0 0 20px; }
+.da-legal-main .da-cards > .wp-block-column { background: #F8F7FC; border: 1px solid #E7E5EE; border-radius: 12px; padding: 24px; }
+.da-legal-main .da-cards h3 { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 17px; color: #16112E; margin: 0 0 8px; }
+.da-legal-main .da-cards p { font-size: 15px; line-height: 1.65; margin: 0; }
+.da-legal-main .da-cards .da-card-label { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: #A8A4B0; font-weight: 600; margin: 0 0 10px; }
+.da-legal-main .da-cards .da-card-link { font-size: 16px; font-weight: 600; }
+
+.da-legal-main .da-table { margin: 0 0 16px; border: 1px solid #E7E5EE; border-radius: 12px; overflow: hidden; }
+.da-legal-main .da-table table { width: 100%; border-collapse: collapse; }
+/* Core draws a 3px currentColor rule under thead; the design uses the same hairline as every other row. */
+.da-legal-main .da-table thead { border-bottom: 0; }
+.da-legal-main .da-table th, .da-legal-main .da-table td {
+  text-align: left; vertical-align: top; padding: 20px 24px;
+  border: 0; border-bottom: 1px solid #E7E5EE;
+}
+.da-legal-main .da-table thead th { background: #F8F7FC; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: #A8A4B0; font-weight: 600; }
+.da-legal-main .da-table thead th:first-child { width: 38.5%; }
+.da-legal-main .da-table tbody td:first-child { font-size: 15px; font-weight: 600; color: #16112E; }
+.da-legal-main .da-table tbody td + td { font-size: 15px; line-height: 1.6; color: #56525F; }
+.da-legal-main .da-table tbody tr:last-child td { border-bottom: 0; }
+
+.da-legal-main .da-status {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 20px;
+  background: #E6F9EB; border: 1px solid #079271; border-radius: 12px; padding: 20px 24px;
+}
+.da-legal-main .da-status::before { content: ""; width: 10px; height: 10px; flex: 0 0 auto; border-radius: 999px; background: #079271; }
+.da-legal-main .da-status p { font-size: 16px; font-weight: 600; line-height: 1.5; color: #16112E; margin: 0; }
+:root {
+  --da-arrow-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7'/%3E%3Cpath d='M7 7h10v10'/%3E%3C/svg%3E");
+}
+
+/* WB-1308: links rendered from WordPress menus (footer columns and rows). */
+.da-mf { transition: color 120ms ease-out; }
+.da-mf:hover { color: #FFFFFF; }
+
+/* ---- WB-1311: styles that came with the swapped-in page content -------------------- */
+[hidden] { display: none !important; }
+
+/* Hover / focus states of the content's buttons and cards. */
+.da-c2:hover { background: #15172E; color: #FFFFFF; }
+.da-c3:hover { background: #4526C4; color: #FFFFFF; }
+.da-c4:focus, .da-c5:focus, .da-c6:focus { border: 1px solid #16112E; box-shadow: 0 0 0 3px rgba(97, 61, 233, 0.35); }
+.da-c7:hover { background: #15172E; }
+.da-c7:active { transform: scale(0.98); }
+.da-c45:hover, .da-c46:hover, .da-c47:hover, .da-c48:hover, .da-c49:hover { background: #613DE9; border: 1px solid #613DE9; color: #FFFFFF; }
+.da-c50:hover, .da-c57:hover { background: #15172E; color: #FFFFFF; }
+
+/* Audience tabs (js/demo-form.js). */
+.da-tab { height: 46px; padding: 0 20px; border-radius: 8px; font-size: 14px; font-weight: 600; font-family: "Inter", sans-serif; cursor: pointer; transition: all 120ms ease-out; background: #FFFFFF; color: #555963; border: 1px solid #E5E7EB; }
+.da-tab:hover { background: #F6F5FA; }
+.da-tab.is-active { background: #613DE9; color: #FFFFFF; border-color: #613DE9; }
+.da-tab:focus-visible { outline: 2px solid #16112E; outline-offset: 2px; }
+
+/* "Trusted by lenders" row: one line that scrolls on phones; unchanged on desktop. */
+.da-lenders-track { display: contents; }
+.da-lenders-track[aria-hidden="true"] { display: none; }
+@keyframes da-marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+@media (max-width: 760px) {
+  .da-lenders {
+    flex: 1 0 100% !important; flex-wrap: nowrap !important; justify-content: flex-start !important;
+    gap: 0 !important; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+            mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+  .da-lenders-track,
+  .da-lenders-track[aria-hidden="true"] {
+    display: flex; flex-shrink: 0; gap: 40px; padding-right: 40px; white-space: nowrap;
+    animation: da-marquee 22s linear infinite;
+  }
+  .da-lenders:hover .da-lenders-track, .da-lenders:active .da-lenders-track { animation-play-state: paused; }
+
+  /* Audience tabs: one swipeable row. */
+  :has(> .da-tab) { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  :has(> .da-tab)::-webkit-scrollbar { display: none; }
+  .da-tab { flex-shrink: 0; white-space: nowrap; }
+
+  /* Grid children may shrink below their content width. */
+  [style*="grid-template-columns"] > * { min-width: 0; }
+
+  /* Home, cashback table: number + name + figure on one line, description below. */
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] { grid-template-columns: 32px minmax(0, 1fr) auto !important; row-gap: 8px !important; }
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] > :nth-child(3) { grid-column: 2 / -1; grid-row: 2; }
+  [style*="64px minmax(180px, 1fr) minmax(260px, 2fr) auto"] > :nth-child(4) { grid-column: 3; grid-row: 1; min-width: 0 !important; }
+
+  p, li, td, a[href^="mailto:"] { overflow-wrap: anywhere; }
+
+  /* ---- Trust & Legal on phones (site audit, 2026-11-24) ----
+     The template used to force min-width: 1160px, so phones scrolled sideways and lost the
+     nav. The live page body is the original inline-styled markup from the database, so it is
+     matched by its inline styles here, the same way the home page table is above. */
+  .da-legal-bar { height: auto !important; min-height: 64px; padding: 12px 20px !important; flex-wrap: wrap; gap: 12px; }
+  .da-legal-bar-links { flex-wrap: wrap; gap: 12px 20px !important; }
+  .da-legal-page [style*="max-width: 1200px"] { padding-left: 20px !important; padding-right: 20px !important; }
+  .da-legal-page [style*="padding: 72px 32px 64px"] { padding-top: 48px !important; padding-bottom: 40px !important; }
+  .da-legal-page h1 { font-size: 34px !important; }
+  .da-legal-page h2 { font-size: 24px !important; }
+  .da-legal-page [style*="grid-template-columns: 240px 1fr"] {
+    grid-template-columns: minmax(0, 1fr) !important; gap: 32px !important;
+    padding-top: 40px !important; padding-bottom: 64px !important;
+  }
+  /* The section list becomes a wrapped row of links above the text, not a sticky column. */
+  .da-legal-page [style*="grid-template-columns: 240px 1fr"] > [style*="position: sticky"] {
+    position: static !important; flex-direction: row !important; flex-wrap: wrap; gap: 8px 16px !important;
+  }
+  .da-legal-page [style*="grid-template-columns: 240px 1fr"] > [style*="position: sticky"] > :first-child { flex: 1 0 100%; }
+  .da-legal-page [style*="grid-template-columns: 1fr 1fr"],
+  .da-legal-page [style*="grid-template-columns: 1fr 1.6fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .da-legal-page [style*="grid-template-columns: 1fr 1.6fr"] { gap: 6px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .da-lenders-track { animation: none !important; }
+  .da-lenders { overflow-x: auto !important; }
+  .da-lenders-track[aria-hidden="true"] { display: none !important; }
+}
+.da-x66:hover{color: #4526C4 !important}
+
+/* WB-1430: footer email sign-up (template-parts/footer-signup.php). The form is
+   HubSpot's iframe, so its fields are styled in HubSpot's form editor; the white card
+   keeps its dark text readable on the dark footer. */
+.da-signup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 48px; padding: 36px 0; border-bottom: 1px solid rgba(255,255,255,0.10); }
+.da-signup--inner { max-width: 1200px; margin: 0 auto; padding: 40px clamp(20px, 4vw, 32px) 0; border-bottom: 0; }
+.da-signup__copy { display: flex; flex-direction: column; gap: 10px; max-width: 46ch; }
+.da-signup__form { flex: 1 1 320px; max-width: 480px; overflow: hidden; background: #FFFFFF; border-radius: 12px; }
+.da-signup__form iframe { display: block; width: 100%; border: 0; }

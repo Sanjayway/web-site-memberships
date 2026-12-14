@@ -1,0 +1,363 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Drive Assure Memberships Onboarding API",
+    "version": "1.0.0",
+    "description": "Create, update, cancel and look up Drive Assure memberships for your customers, in real time."
+  },
+  "servers": [
+    { "url": "https://www.way.com", "description": "Production" }
+  ],
+  "security": [ { "basicAuth": [] } ],
+  "tags": [
+    {
+      "name": "Memberships Onboarding",
+      "description": "Send membership purchases, updates, renewals and cancellations to Way, and look up a membership's current state."
+    }
+  ],
+  "paths": {
+    "/way-orders/v1/public/wayplus/vendors/subscriptions": {
+      "post": {
+        "tags": [ "Memberships Onboarding" ],
+        "operationId": "createSubscription",
+        "summary": "Create / Update Subscription",
+        "description": "Partners use this API to send details that create or update subscriptions, along with member life cycle events, in real time.\n\nSend a new `partnerMembershipId` to create a subscription. Send an existing one to update or renew it; every mandatory field you are not changing must keep its value from the original subscription.\n\nOther possible success messages:\n- `Subscription Created Successfully. Note(The VIN 1GB7139327 is invalid)`\n- `Subscription Created Successfully. Note (The VIN field is empty)`",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SubscriptionRequest" },
+              "example": {
+                "partnerMembershipId": "COMMWAY432TR",
+                "planId": "<plan-id>",
+                "planType": "<plan-type>",
+                "subscriptionStartDate": "2022-07-10 00:00:59",
+                "subscriptionEndDate": "2022-08-09 23:59:59",
+                "contactInfo": {
+                  "firstName": "Rovan",
+                  "lastName": "Williams",
+                  "emailId": "rovan.williams@example.com",
+                  "phone": "+1 4155550142",
+                  "state": "CA",
+                  "city": "San Francisco",
+                  "zipcode": "94105"
+                },
+                "vehicleDetails": [
+                  {
+                    "vin": "1B3ER69E0VV300338",
+                    "make": "DODGE",
+                    "model": "VIPER GTS",
+                    "year": 1997,
+                    "licensePlate": "AEG456",
+                    "fuelType": "D"
+                  }
+                ],
+                "members": [
+                  {
+                    "firstName": "Rambo",
+                    "lastName": "Joh",
+                    "emailId": "rambo.joh@example.com",
+                    "phone": "+1 4155550178"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subscription created successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionResponse" },
+                "example": { "apiStatus": "Success", "message": "Subscription Created Successfully" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionErrorResponse" } }
+            }
+          },
+          "500": { "description": "Please contact customer support" }
+        }
+      }
+    },
+    "/way-orders/v1/public/wayplus/vendors/update/{partnerMembershipId}": {
+      "put": {
+        "tags": [ "Memberships Onboarding" ],
+        "operationId": "updateSubscriptionStatus",
+        "summary": "Update Subscription Status",
+        "description": "Partners use this API to send the status of a Drive Assure subscription in real time.\n\nTo cancel a membership, use the original `partnerMembershipId` and set `status` to `Cancelled`.",
+        "parameters": [
+          {
+            "name": "partnerMembershipId",
+            "in": "path",
+            "required": true,
+            "description": "Partner's membership ID for the subscription",
+            "schema": { "type": "string", "example": "COMMWAY432TR" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SubscriptionStatusUpdateRequest" },
+              "example": { "status": "Cancelled" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK" },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionErrorResponse" } }
+            }
+          },
+          "500": { "description": "Please contact customer support" }
+        }
+      }
+    },
+    "/way-orders/v1/public/wayplus/vendors/subscriptions/{partnerMembershipId}": {
+      "get": {
+        "tags": [ "Memberships Onboarding" ],
+        "operationId": "getSubscriptionStatus",
+        "summary": "Get Subscription Details",
+        "description": "Partners use this API to get the details of a Drive Assure subscription in real time.\n\nUse the original `partnerMembershipId` to fetch the membership details.",
+        "parameters": [
+          {
+            "name": "partnerMembershipId",
+            "in": "path",
+            "required": true,
+            "description": "Partner's membership ID for the subscription",
+            "schema": { "type": "string", "example": "COMMWAY9845E" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drive Assure subscription fetched successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionStatusResponse" },
+                "example": {
+                  "apiStatus": "Success",
+                  "message": "Wayplus subscription fetched successfully",
+                  "partnerMembershipId": "COMMWAY9845E",
+                  "subscriptionStartDate": "2022-08-10 00:00:59",
+                  "subscriptionEndDate": "2022-09-09 23:59:59",
+                  "status": "Active",
+                  "contactInfo": {
+                    "firstName": "Rovan",
+                    "lastName": "Williams",
+                    "emailId": "rovan.williams@example.com",
+                    "phone": "+1 4155550142",
+                    "state": "CA",
+                    "city": "San Francisco",
+                    "zipcode": "94105"
+                  },
+                  "vehicleDetails": [
+                    {
+                      "vin": "1B3ER69E0VV300338",
+                      "make": "DODGE",
+                      "model": "VIPER GTS",
+                      "year": 1997,
+                      "licensePlate": "AEG456",
+                      "fuelType": "D"
+                    }
+                  ],
+                  "members": [
+                    {
+                      "firstName": "Rambo",
+                      "lastName": "Joh",
+                      "emailId": "rambo.joh@example.com",
+                      "phone": "+1 4155550178"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionStatusErrorResponse" },
+                "example": { "apiStatus": "Failure", "message": "Subscription is not Active", "errorCode": "WAY_PLUS_SUB_03" }
+              }
+            }
+          },
+          "500": { "description": "Please contact customer support" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Way shares partner credentials separately. Keep them in a secret manager or environment variables and never hardcode them in source code."
+      }
+    },
+    "schemas": {
+      "SubscriptionRequest": {
+        "type": "object",
+        "required": [ "partnerMembershipId", "planId", "planType", "subscriptionStartDate", "subscriptionEndDate", "contactInfo" ],
+        "properties": {
+          "partnerMembershipId": { "type": "string", "maxLength": 45, "description": "Membership ID for the Drive Assure subscription, created by the Partner. Max length 45.", "example": "COMMWAY432TR" },
+          "planId": { "type": "string", "description": "Unique string that identifies the plan. Provided by Way.", "example": "<plan-id>" },
+          "planType": { "type": "string", "description": "Whether the plan is Individual/Driver Based or Vehicle Based. Provided by Way.", "example": "<plan-type>" },
+          "subscriptionStartDate": { "type": "string", "description": "Subscription start date. Format `%Y-%m-%d %H:%i:%s`.", "example": "2022-07-10 00:00:59" },
+          "subscriptionEndDate": { "type": "string", "description": "Subscription end date. Format `%Y-%m-%d %H:%i:%s`.", "example": "2022-08-09 23:59:59" },
+          "contactInfo": { "$ref": "#/components/schemas/ContactInfo" },
+          "vehicleDetails": { "type": "array", "description": "Vehicles on the subscription. For each vehicle send VIN, year, make, model (and sub model).", "items": { "$ref": "#/components/schemas/VehicleDetails" } },
+          "members": { "type": "array", "description": "Secondary members (first name, last name, email, phone).", "items": { "$ref": "#/components/schemas/SecondaryContactInfo" } }
+        }
+      },
+      "ContactInfo": {
+        "type": "object",
+        "description": "Primary member details. Used for the primary member in requests.",
+        "required": [ "firstName", "lastName", "state" ],
+        "properties": {
+          "firstName": { "type": "string", "description": "First name", "example": "Rovan" },
+          "lastName": { "type": "string", "description": "Last name", "example": "Williams" },
+          "emailId": { "type": "string", "description": "Email ID. Either email or phone is required.", "x-conditional": true, "example": "rovan.williams@example.com" },
+          "phone": { "type": "string", "description": "Phone number, in the format `+X XXXXXXXXXX`. Either email or phone is required.", "x-conditional": true, "example": "+1 4155550142" },
+          "state": { "type": "string", "description": "State code", "example": "CA" },
+          "city": { "type": "string", "description": "City", "example": "San Francisco" },
+          "zipcode": { "type": "string", "description": "Zipcode", "example": "94105" }
+        }
+      },
+      "PrimaryContactInfo": {
+        "type": "object",
+        "description": "Used for the primary member in the Get Subscription response. Same fields as ContactInfo, but only firstName and lastName are required.",
+        "required": [ "firstName", "lastName" ],
+        "properties": {
+          "firstName": { "type": "string", "description": "First name", "example": "Rovan" },
+          "lastName": { "type": "string", "description": "Last name", "example": "Williams" },
+          "emailId": { "type": "string", "description": "Email ID. Either email or phone is required.", "x-conditional": true, "example": "rovan.williams@example.com" },
+          "phone": { "type": "string", "description": "Phone number. Either email or phone is required.", "x-conditional": true, "example": "+1 4155550142" },
+          "state": { "type": "string", "description": "State", "example": "CA" },
+          "city": { "type": "string", "description": "City", "example": "San Francisco" },
+          "zipcode": { "type": "string", "description": "Zipcode", "example": "94105" }
+        }
+      },
+      "SecondaryContactInfo": {
+        "type": "object",
+        "description": "A secondary member on the subscription.",
+        "required": [ "firstName", "lastName", "phone" ],
+        "properties": {
+          "firstName": { "type": "string", "description": "First name", "example": "Rambo" },
+          "lastName": { "type": "string", "description": "Last name", "example": "Joh" },
+          "emailId": { "type": "string", "description": "Email ID", "example": "rambo.joh@example.com" },
+          "phone": { "type": "string", "description": "Phone number", "example": "+1 4155550178" }
+        }
+      },
+      "VehicleDetails": {
+        "type": "object",
+        "description": "A vehicle on the subscription.",
+        "required": [ "vin" ],
+        "properties": {
+          "vin": { "type": "string", "maxLength": 17, "description": "VIN. Max length 17.", "example": "1B3ER69E0VV300338" },
+          "make": { "type": "string", "description": "Vehicle make", "example": "DODGE" },
+          "model": { "type": "string", "description": "Vehicle model", "example": "VIPER GTS" },
+          "year": { "type": "integer", "format": "int32", "description": "Model year", "example": 1997 },
+          "licensePlate": { "type": "string", "description": "License plate", "example": "AEG456" },
+          "fuelType": { "type": "string", "description": "Vehicle fuel type", "example": "D" }
+        }
+      },
+      "SubscriptionStatusUpdateRequest": {
+        "type": "object",
+        "required": [ "status" ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Subscription status.",
+            "enum": [ "Active", "In-Active", "Cancelled" ],
+            "x-enum-descriptions": {
+              "Active": "Vehicle services provided by Way are available on this subscription",
+              "In-Active": "Vehicle services provided by Way are not available on this subscription",
+              "Cancelled": "The subscription is no longer in place"
+            },
+            "example": "Cancelled"
+          }
+        }
+      },
+      "SubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "apiStatus": { "type": "string", "example": "Success" },
+          "message": { "type": "string", "example": "Subscription Created Successfully" }
+        }
+      },
+      "SubscriptionStatusResponse": {
+        "type": "object",
+        "properties": {
+          "apiStatus": { "type": "string", "example": "Success" },
+          "message": { "type": "string", "example": "Wayplus subscription fetched successfully" },
+          "partnerMembershipId": { "type": "string", "example": "COMMWAY9845E" },
+          "subscriptionStartDate": { "type": "string", "example": "2022-08-10 00:00:59" },
+          "subscriptionEndDate": { "type": "string", "example": "2022-09-09 23:59:59" },
+          "status": { "type": "string", "example": "Active" },
+          "contactInfo": { "$ref": "#/components/schemas/PrimaryContactInfo" },
+          "vehicleDetails": { "type": "array", "items": { "$ref": "#/components/schemas/VehicleDetails" } },
+          "members": { "type": "array", "items": { "$ref": "#/components/schemas/SecondaryContactInfo" } }
+        }
+      },
+      "SubscriptionErrorResponse": {
+        "type": "object",
+        "properties": {
+          "apiStatus": { "type": "string", "description": "Failure", "example": "Failure" },
+          "message": { "type": "string", "description": "Error message (see Errors)" },
+          "errorMap": { "type": "object", "description": "Map of field validation error codes to messages", "additionalProperties": { "type": "string" } },
+          "errorCode": { "type": "string", "description": "Error code", "example": "WAY_PLUS_SUB_23" }
+        }
+      },
+      "SubscriptionStatusErrorResponse": {
+        "type": "object",
+        "properties": {
+          "apiStatus": { "type": "string", "example": "Failure" },
+          "message": { "type": "string", "example": "Subscription is not Active" },
+          "errorCode": { "type": "string", "example": "WAY_PLUS_SUB_03" }
+        }
+      }
+    }
+  },
+  "x-error-codes": [
+    {
+      "title": "Validation errors",
+      "description": "Returned in `message` and `errorCode`.",
+      "codes": [
+        { "code": "WAY_022", "message": "Bad Request" },
+        { "code": "WAY_PLUS_SUB_03", "message": "Subscription is not Active" },
+        { "code": "WAY_PLUS_SUB_09", "message": "Invalid phoneno format. Phone no should be in the format '+X XXXXXXXXXX'" },
+        { "code": "WAY_PLUS_SUB_22", "message": "Primary contact email or phone number cannot be null" },
+        { "code": "WAY_PLUS_SUB_23", "message": "Invalid planId or planType." },
+        { "code": "WAY_PLUS_SUB_25", "message": "Invalid Subscription start date format. Please use yyyy-MM-dd HH:mm:ss format" },
+        { "code": "WAY_PLUS_SUB_26", "message": "Invalid Subscription end date format. Please use yyyy-MM-dd HH:mm:ss format" },
+        { "code": "WAY_PLUS_SUB_27", "message": "Email is not valid" },
+        { "code": "WAY_PLUS_SUB_28", "message": "Secondary member phone cannot be null" },
+        { "code": "WAY_PLUS_SUB_29", "message": "Secondary member email is not valid" },
+        { "code": "WAY_PLUS_SUB_30", "message": "Secondary member first and last name cannot be null" },
+        { "code": "WAY_PLUS_SUB_31", "message": "Primary contact state cannot be null" },
+        { "code": "", "message": "Invalid VIN" }
+      ]
+    },
+    {
+      "title": "Required-field errors",
+      "description": "Returned in `errorMap`.",
+      "codes": [
+        { "code": "WAY_PLUS_SUB_10", "message": "Partner membership Id cannot be null" },
+        { "code": "WAY_PLUS_SUB_11", "message": "Plan Id cannot be null" },
+        { "code": "WAY_PLUS_SUB_12", "message": "Plan type cannot be null" },
+        { "code": "WAY_PLUS_SUB_13", "message": "Primary contact info cannot be null" },
+        { "code": "WAY_PLUS_SUB_14", "message": "Subscription start date cannot be null" },
+        { "code": "WAY_PLUS_SUB_15", "message": "Subscription end date cannot be null" },
+        { "code": "WAY_PLUS_SUB_19", "message": "Subscription status cannot be null" },
+        { "code": "WAY_PLUS_SUB_24", "message": "Partner membership Id size must be between 3 and 45 characters" }
+      ]
+    }
+  ]
+}
